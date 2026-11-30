@@ -335,6 +335,15 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .senden-text { margin-top: 12px; font-size: 16px; color: var(--text-light); line-height: 1.5; }
 .senden-status { margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--primary); }
 .senden-status:empty { display: none; }
+.senden-dringend { margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: #fff4e0; border-left: 6px solid var(--gold); font-size: 17px; font-weight: 700; color: var(--primary-dark); }
+
+/* Fragebögen (Satz kognition): ruhiger Sicherheitshinweis nach PHQ-9 Frage 9, Hervorhebung im Bericht */
+.kfb-sicherheit { background: #faf7ef; border-left: 6px solid var(--gold); border-radius: 12px; padding: 16px 18px; }
+.kfb-sicherheit p { font-size: 18px; line-height: 1.5; margin: 0 0 10px; overflow-wrap: anywhere; }
+.kfb-sicherheit p:last-child { margin-bottom: 0; }
+.kfb-sicherheit a { color: var(--primary-dark); white-space: nowrap; }
+#kfb-antworten td, #kfb-summen td { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+.kfb-warnung { margin: 6px 0 14px; padding: 10px 14px; border: 2px solid var(--primary-dark); border-left-width: 8px; border-radius: 8px; background: #f3ead6; }
 
 /* Karte „Offener Lauf“ */
 .offen-karte {
@@ -1048,7 +1057,7 @@ var TESTSATZ = 'kognition';
 
     // ---------- Testregister ----------
     var TEST_REIHENFOLGE = SATZ === 'kognition'
-        ? ['k_lernen', 'k_corsi', 'k_symbol', 'k_stroop', 'k_abruf']
+        ? ['k_frageboegen', 'k_lernen', 'k_corsi', 'k_symbol', 'k_stroop', 'k_abruf']
         : ['cpt', 'zahlen', 'flanker', 'nback', 'verbinden', 'zeit'];
     var TESTS = [];
 
@@ -1833,7 +1842,7 @@ var TESTSATZ = 'kognition';
 
   var ID_MUSTER = /^[A-Za-z0-9-]{1,64}$/;
 
-  var SATZ_NAMEN = { adhs: 'ADHS-Check', kognition: 'Kognition – Erprobung' };
+  var SATZ_NAMEN = { adhs: 'ADHS-Check', kognition: 'Fragebögen und Kognition' };
 
   // Testsatz eines Laufs; Läufe ohne Feld stammen aus dem ADHS-Check.
   function satzVon(obj) { return (istObjekt(obj) && obj.testsatz) || 'adhs'; }
@@ -3545,6 +3554,526 @@ var TESTSATZ = 'kognition';
 })();
 
 ;
+// ---- 66_kog_frageboegen.js ----
+/* 66_kog_frageboegen.js – Teil „Fragebögen“ (k_frageboegen) im Satz kognition: PHQ-9, GAD-2, DASS-21 Stress,
+   5SH-Schlafindex, WHO-5. Wortlaut, Antworten und Punkte unverändert aus der deutschen Fassung von
+   fivesenses_pdf_labreport_generator/ipad/NEU_Fragebögen.html (instrumentsByLang.de, Einleitung intro.*),
+   Auswertung und Einordnung wie dort calculateScores() und CATEGORIES.de. Schlüssel wie dort: <Name>_<Index ab 0>.
+   Eine Frage pro Bildschirm (Klassen des ADHS-Fragebogens), jede Antwort wird sofort gespeichert, Fortsetzen an der Frage.
+   Reine Teile (ohne DOM): FB_INSTRUMENTE, FB_FRAGEN, werteFrageboegenAus(antworten). */
+(function () {
+  'use strict';
+
+  // ---------- Katalog (wörtlich aus NEU_Fragebögen.html, deutsche Fassung) ----------
+  var OPT_PHQ = [
+    { text: 'Überhaupt nicht', value: 0 },
+    { text: 'An einzelnen Tagen', value: 1 },
+    { text: 'An mehr als der Hälfte der Tage', value: 2 },
+    { text: 'Beinahe jeden Tag', value: 3 }
+  ];
+  var OPT_SCHLAF_NIE = [
+    { text: 'Nie', value: 4 }, { text: 'Selten', value: 3 }, { text: 'Manchmal', value: 2 },
+    { text: 'Oft', value: 1 }, { text: 'Fast täglich', value: 0 }
+  ];
+  var OPT_NJW = [{ text: 'Nein', value: 0 }, { text: 'Ja', value: 1 }, { text: 'Weiß nicht', value: 0 }];
+
+  var INSTRUMENTE = [
+    {
+      name: 'PHQ-9', title: 'PHQ-9 – Depression',
+      instruction: 'Wie oft fühlten Sie sich im Verlauf der <strong>letzten 2 Wochen</strong> durch folgende Beschwerden beeinträchtigt?',
+      options: OPT_PHQ,
+      questions: [
+        'Wenig Interesse oder Freude an Ihren Tätigkeiten',
+        'Niedergeschlagenheit, Schwermut oder Hoffnungslosigkeit',
+        'Schwierigkeiten, ein- oder durchzuschlafen, oder vermehrter Schlaf',
+        'Müdigkeit oder Gefühl, keine Energie zu haben',
+        'Verminderter Appetit oder übermäßiges Bedürfnis zu essen',
+        'Schlechte Meinung von sich selbst; Gefühl, ein Versager zu sein oder die Familie enttäuscht zu haben',
+        'Schwierigkeiten, sich auf etwas zu konzentrieren, z.B. beim Zeitunglesen oder Fernsehen',
+        'Waren Ihre Bewegungen oder Ihre Sprache so verlangsamt, dass es auch anderen auffallen würde? Oder waren Sie im Gegenteil „zappelig" oder ruhelos?',
+        'Gedanken, dass Sie lieber tot wären oder sich Leid zufügen möchten'
+      ]
+    },
+    {
+      name: 'GAD-2', title: 'GAD-2 – Angst',
+      instruction: 'Wie oft fühlten Sie sich in den <strong>letzten 2 Wochen</strong> durch die folgenden Beschwerden beeinträchtigt?',
+      options: OPT_PHQ,
+      questions: [
+        'Nervosität, Ängstlichkeit oder Anspannung',
+        'Nicht in der Lage sein, Sorgen zu stoppen oder zu kontrollieren'
+      ]
+    },
+    {
+      name: 'DASS-S', title: 'DASS-21 – Stress',
+      instruction: 'Bitte wählen Sie, wie sehr jede Aussage während der <strong>letzten Woche</strong> auf Sie zutraf. Es gibt keine richtigen oder falschen Antworten.',
+      options: [
+        { text: 'Traf gar nicht auf mich zu', value: 0 },
+        { text: 'Traf bis zu einem gewissen Grad auf mich zu oder manchmal', value: 1 },
+        { text: 'Traf in beträchtlichem Maße auf mich zu oder ziemlich oft', value: 2 },
+        { text: 'Traf sehr stark auf mich zu oder die meiste Zeit', value: 3 }
+      ],
+      questions: [
+        'Ich fand es schwer, mich zu beruhigen.',
+        'Ich tendierte dazu, auf Situationen überzureagieren.',
+        'Ich fand alles anstrengend.',
+        'Ich bemerkte, dass ich mich schnell aufregte.',
+        'Ich fand es schwierig, mich zu entspannen.',
+        'Ich reagierte ungehalten auf alles, was mich davon abhielt, meine momentane Tätigkeit fortzuführen.',
+        'Ich fand mich ziemlich empfindlich.'
+      ]
+    },
+    {
+      name: 'Schlafindex', title: '5SH-Schlafindex – Schlaf',
+      instruction: 'Die folgenden Fragen beziehen sich auf Ihren Schlaf in den <strong>letzten vier Wochen</strong>.',
+      gewertet: 8,      // Fragen 0–7 bilden den Index, 8–10 sind Warnzeichen (nicht im Index)
+      questionSpecificOptions: [
+        [
+          { text: 'Weniger als 5 Stunden', value: 0 }, { text: '5 bis 6 Stunden', value: 1 },
+          { text: '6 bis 7 Stunden', value: 3 }, { text: '7 bis 9 Stunden', value: 4 }, { text: 'Mehr als 9 Stunden', value: 2 }
+        ],
+        [
+          { text: 'Sehr unregelmäßig', value: 0 }, { text: 'Eher unregelmäßig', value: 1 }, { text: 'Teils, teils', value: 2 },
+          { text: 'Eher regelmäßig', value: 3 }, { text: 'Sehr regelmäßig', value: 4 }
+        ],
+        [
+          { text: 'Unter 15 Minuten', value: 4 }, { text: '15 bis 30 Minuten', value: 3 }, { text: '30 bis 45 Minuten', value: 2 },
+          { text: '45 bis 60 Minuten', value: 1 }, { text: 'Über 60 Minuten', value: 0 }
+        ],
+        [
+          { text: 'Nie oder fast nie', value: 4 }, { text: 'Seltener als einmal pro Woche', value: 3 },
+          { text: '1- bis 2-mal pro Woche', value: 2 }, { text: '3- bis 4-mal pro Woche', value: 1 }, { text: 'Fast jede Nacht', value: 0 }
+        ],
+        [
+          { text: 'Gar nicht erholt', value: 0 }, { text: 'Wenig erholt', value: 1 }, { text: 'Mittelmäßig erholt', value: 2 },
+          { text: 'Gut erholt', value: 3 }, { text: 'Sehr erholt', value: 4 }
+        ],
+        OPT_SCHLAF_NIE,
+        OPT_SCHLAF_NIE,
+        [
+          { text: 'Sehr unzufrieden', value: 0 }, { text: 'Unzufrieden', value: 1 }, { text: 'Neutral', value: 2 },
+          { text: 'Zufrieden', value: 3 }, { text: 'Sehr zufrieden', value: 4 }
+        ],
+        OPT_NJW,
+        OPT_NJW,
+        [{ text: 'Nein', value: 0 }, { text: 'Ja', value: 1 }]
+      ],
+      questions: [
+        'Wie viele Stunden schlafen Sie in einer typischen Nacht?',
+        'Wie regelmäßig sind Ihre Zubettgeh- und Aufstehzeiten, auch am Wochenende?',
+        'Wie lange brauchen Sie üblicherweise zum Einschlafen?',
+        'Wie oft liegen Sie nachts länger als 30 Minuten wach?',
+        'Wie erholt fühlen Sie sich morgens nach dem Aufwachen?',
+        'Wie oft beeinträchtigt Müdigkeit tagsüber Ihre Konzentration oder Leistungsfähigkeit?',
+        'Wie oft nicken Sie tagsüber ungewollt ein, etwa beim Lesen oder Fernsehen?',
+        'Wie zufrieden sind Sie insgesamt mit Ihrem Schlaf?',
+        'Schnarchen Sie laut, oder wurde Ihnen das gesagt?',
+        'Hat jemand bei Ihnen Atemaussetzer im Schlaf beobachtet?',
+        'Verspüren Sie abends in Ruhe einen unangenehmen Bewegungsdrang in den Beinen, der sich bei Bewegung bessert?'
+      ]
+    },
+    {
+      name: 'WHO-5', title: 'WHO-5 – Wohlbefinden',
+      instruction: 'Wie haben Sie sich in den <strong>letzten zwei Wochen</strong> gefühlt?',
+      options: [
+        { text: 'Zu keinem Zeitpunkt', value: 0 }, { text: 'Ab und zu', value: 1 },
+        { text: 'Weniger als die Hälfte der Zeit', value: 2 }, { text: 'Mehr als die Hälfte der Zeit', value: 3 },
+        { text: 'Meistens', value: 4 }, { text: 'Die ganze Zeit', value: 5 }
+      ],
+      questions: [
+        '... war ich froh und guter Laune',
+        '... habe ich mich ruhig und entspannt gefühlt',
+        '... habe ich mich energisch und aktiv gefühlt',
+        '... habe ich mich beim Aufwachen frisch und ausgeruht gefühlt',
+        '... war mein Alltag voller Dinge, die mich interessieren'
+      ]
+    }
+  ];
+
+  // Einleitung (intro.important, intro.duration der Vorlage)
+  var EINLEITUNG = [
+    '<strong>Wichtig:</strong> Dies ist <em>keine</em> Diagnose, sondern eine Momentaufnahme zur Unterstützung Ihrer präventiven Gesundheitsvorsorge. Es gibt keine richtigen oder falschen Antworten – bitte antworten Sie ehrlich und spontan.',
+    'Die Befragung umfasst fünf standardisierte Instrumente und dauert etwa <strong>10-15 Minuten</strong>.'
+  ];
+
+  // Einordnung (CATEGORIES.de der Vorlage) und Hinweise zum Schlafindex (results.flag.*)
+  var EINORDNUNG = {
+    phq9: ['Minimal', 'Leicht', 'Mittelgradig', 'Mittelgradig-schwer', 'Schwer'],
+    gad2: ['Unauffällig', 'Auffällig (≥3)'],
+    dassStress: ['Normal', 'Leicht erhöht', 'Moderat erhöht', 'Schwer erhöht', 'Sehr schwer erhöht'],
+    schlafindex: ['Guter Schlaf', 'Leicht eingeschränkt', 'Deutlich eingeschränkt', 'Stark eingeschränkt'],
+    who5: ['Zufriedenstellend', 'Niedriges Wohlbefinden']
+  };
+  var FLAG_ATMUNG = 'Hinweis auf mögliche schlafbezogene Atmungsstörung – bitte ärztlich besprechen';
+  var FLAG_BEINE = 'Hinweis auf unruhige Beine – bitte ärztlich besprechen';
+
+  // Flache Fragenliste
+  var FRAGEN = [];
+  INSTRUMENTE.forEach(function (inst, k) {
+    inst.questions.forEach(function (text, i) {
+      FRAGEN.push({
+        schluessel: inst.name + '_' + i, inst: k, nr: i + 1, text: text,
+        optionen: inst.questionSpecificOptions ? inst.questionSpecificOptions[i] : inst.options,
+        gewertet: !inst.gewertet || i < inst.gewertet
+      });
+    });
+  });
+  var NACH_SCHLUESSEL = {};
+  FRAGEN.forEach(function (f, i) { NACH_SCHLUESSEL[f.schluessel] = i; });
+  var PHQ9_9 = 'PHQ-9_8';
+
+  // ---------- Auswertung (rein) ----------
+  // antworten: {<Schlüssel>: {wahl: Index der Antwort, punkte}}; Punkte werden aus dem Katalog gelesen.
+  function punkteVon(antworten, k) {
+    var a = antworten && antworten[k];
+    var f = FRAGEN[NACH_SCHLUESSEL[k]];
+    if (!a || !f || typeof a.wahl !== 'number' || !f.optionen[a.wahl]) return null;
+    return f.optionen[a.wahl].value;
+  }
+
+  // Summe der Fragen name_von … name_bis; null, wenn eine fehlt.
+  function summe(antworten, name, von, bis) {
+    var s = 0;
+    for (var i = von; i <= bis; i++) {
+      var p = punkteVon(antworten, name + '_' + i);
+      if (p === null) return null;
+      s += p;
+    }
+    return s;
+  }
+
+  function werteFrageboegenAus(antworten) {
+    var a = antworten || {};
+    var phq = summe(a, 'PHQ-9', 0, 8);
+    var gad = summe(a, 'GAD-2', 0, 1);
+    var dass = summe(a, 'DASS-S', 0, 6);
+    var schlaf = summe(a, 'Schlafindex', 0, 7);
+    var who = summe(a, 'WHO-5', 0, 4);
+    var item9 = punkteVon(a, PHQ9_9);
+    var ja = function (i) { return punkteVon(a, 'Schlafindex_' + i) === 1; };
+    var p5 = punkteVon(a, 'Schlafindex_5'), p6 = punkteVon(a, 'Schlafindex_6');
+    var tagsueber = (p5 !== null && p5 <= 1) || (p6 !== null && p6 <= 1);
+    var r = {
+      phq9: phq === null ? null : {
+        summe: phq, max: 27,
+        einordnung: EINORDNUNG.phq9[phq <= 4 ? 0 : phq <= 9 ? 1 : phq <= 14 ? 2 : phq <= 19 ? 3 : 4]
+      },
+      phq9Frage9: item9,
+      gad2: gad === null ? null : { summe: gad, max: 6, einordnung: EINORDNUNG.gad2[gad >= 3 ? 1 : 0] },
+      dassStress: dass === null ? null : {
+        roh: dass, summe: dass * 2, max: 42,
+        einordnung: EINORDNUNG.dassStress[dass * 2 <= 14 ? 0 : dass * 2 <= 18 ? 1 : dass * 2 <= 25 ? 2 : dass * 2 <= 33 ? 3 : 4]
+      },
+      schlafindex: schlaf === null ? null : (function () {
+        var sk = Math.round(schlaf * 100 / 32);
+        return { roh: schlaf, rohMax: 32, summe: sk, max: 100, einordnung: EINORDNUNG.schlafindex[sk >= 80 ? 0 : sk >= 60 ? 1 : sk >= 40 ? 2 : 3] };
+      })(),
+      who5: who === null ? null : { summe: who, max: 25, prozent: who * 4, einordnung: EINORDNUNG.who5[who * 4 >= 50 ? 0 : 1] },
+      schlafWarnzeichen: {
+        schnarchen: ja(8), atemaussetzer: ja(9), beine: ja(10),
+        flagAtmung: ja(9) || (ja(8) && tagsueber), flagBeine: ja(10)
+      },
+      beantwortet: FRAGEN.filter(function (f) { return punkteVon(a, f.schluessel) !== null; }).length,
+      fragen: FRAGEN.length
+    };
+    return r;
+  }
+
+  function phq9Frage9Positiv(antworten) {
+    var p = punkteVon(antworten, PHQ9_9);
+    return p !== null && p > 0;
+  }
+
+  // ---------- Ablauf im Browser ----------
+  var SPERRE_NACH_ANZEIGE_MS = 350;
+  var IST_FERN = typeof FERN !== 'undefined' && FERN === true;
+  var z = null;   // { lauf, stand, fertig, pos, gezeigtUm, sperre }
+
+  function speichere() {
+    z.lauf.fortschritt = { schritt: 'k_frageboegen', frage: z.pos.art === 'frage' ? z.pos.i : 0 };
+    window.Speicher.speichere(z.lauf);
+  }
+
+  function ersteVon(k) { for (var i = 0; i < FRAGEN.length; i++) if (FRAGEN[i].inst === k) return i; return -1; }
+  function letzteVon(k) { for (var i = FRAGEN.length - 1; i >= 0; i--) if (FRAGEN[i].inst === k) return i; return -1; }
+
+  function naechste(pos) {
+    if (pos.art === 'start') return { art: 'anleitung', k: 0 };
+    if (pos.art === 'anleitung') return { art: 'frage', i: ersteVon(pos.k) };
+    var i = pos.art === 'sicherheit' ? NACH_SCHLUESSEL[PHQ9_9] : pos.i;
+    if (pos.art === 'frage' && FRAGEN[i].schluessel === PHQ9_9 && phq9Frage9Positiv(z.stand.antworten)) return { art: 'sicherheit' };
+    if (i + 1 >= FRAGEN.length) return { art: 'ende' };
+    if (FRAGEN[i + 1].inst !== FRAGEN[i].inst) return { art: 'anleitung', k: FRAGEN[i + 1].inst };
+    return { art: 'frage', i: i + 1 };
+  }
+
+  function vorige(pos) {
+    if (pos.art === 'start') return null;
+    if (pos.art === 'sicherheit') return { art: 'frage', i: NACH_SCHLUESSEL[PHQ9_9] };
+    if (pos.art === 'anleitung') return pos.k === 0 ? { art: 'start' } : { art: 'frage', i: letzteVon(pos.k - 1) };
+    if (pos.i === ersteVon(FRAGEN[pos.i].inst)) return { art: 'anleitung', k: FRAGEN[pos.i].inst };
+    return { art: 'frage', i: pos.i - 1 };
+  }
+
+  // Wo geht es weiter? Erste unbeantwortete Frage; offener Sicherheitshinweis zuerst.
+  function fortsetzPosition(stand) {
+    var a = stand.antworten || {};
+    if (!Object.keys(a).length) return { art: 'start' };
+    var i9 = NACH_SCHLUESSEL[PHQ9_9];
+    var k = -1;
+    for (var i = 0; i < FRAGEN.length; i++) if (punkteVon(a, FRAGEN[i].schluessel) === null) { k = i; break; }
+    var hinweisOffen = phq9Frage9Positiv(a) && !(stand.sicherheitshinweis && stand.sicherheitshinweis.bestaetigt &&
+      stand.sicherheitshinweis.bestaetigt >= a[PHQ9_9].zeit);
+    if (hinweisOffen && (k < 0 || k > i9)) return { art: 'sicherheit' };
+    if (k < 0) return { art: 'ende' };
+    if (k === ersteVon(FRAGEN[k].inst)) return { art: 'anleitung', k: FRAGEN[k].inst };
+    return { art: 'frage', i: k };
+  }
+
+  function bildschirm() {
+    var s = document.getElementById('scr-kfb');
+    if (s) return s;
+    s = window.el('section', { class: 'screen', id: 'scr-kfb' },
+      window.el('div', { class: 'container' },
+        window.el('div', { class: 'progress-container', id: 'kfb-fortschritt' },
+          window.el('div', { class: 'progress-bar-bg' }, window.el('div', { class: 'progress-bar', id: 'kfb-balken', style: { width: '0%' } })),
+          window.el('div', { class: 'progress-text', id: 'kfb-zaehler' })),
+        window.el('div', { class: 'card' },
+          window.el('h2', { id: 'kfb-titel' }),
+          window.el('div', { id: 'kfb-inhalt' }),
+          window.el('div', { class: 'buttons' },
+            window.el('button', { class: 'btn-secondary', type: 'button', id: 'kfb-zurueck', text: '← Zurück',
+              onclick: function () {
+                if (!z || z.sperre || window.jetzt() - z.gezeigtUm < SPERRE_NACH_ANZEIGE_MS) return;
+                var v = vorige(z.pos);
+                if (v) zeige(v);
+              } })))));
+    var meldung = document.getElementById('meldung');
+    document.body.insertBefore(s, meldung || null);
+    return s;
+  }
+
+  function knopf(text, rolle, beiTipp) {
+    return window.el('button', { class: 'btn-primary', type: 'button', 'data-rolle': rolle, text: text,
+      onclick: function () {
+        if (!z || z.sperre || window.jetzt() - z.gezeigtUm < SPERRE_NACH_ANZEIGE_MS) return;
+        beiTipp();
+      } });
+  }
+
+  function zeige(pos) {
+    if (pos.art === 'ende') { beende(); return; }
+    z.pos = pos;
+    z.sperre = false;
+    speichere();
+    var inhalt = document.getElementById('kfb-inhalt');
+    var titel = document.getElementById('kfb-titel');
+    var zaehler = document.getElementById('kfb-zaehler');
+    var balken = document.getElementById('kfb-balken');
+    var zurueck = document.getElementById('kfb-zurueck');
+    var huelle = window.el('div', { class: 'question question-fade', 'data-kfb': pos.art });
+    inhalt.innerHTML = '';
+    zurueck.hidden = pos.art === 'start';
+    var n = FRAGEN.length;
+    var weiter = function () { zeige(naechste(z.pos)); };
+
+    if (pos.art === 'start') {
+      titel.textContent = 'Fragebögen';
+      zaehler.textContent = n + ' Fragen';
+      balken.style.width = '0%';
+      EINLEITUNG.forEach(function (t) { huelle.appendChild(window.el('p', { class: 'intro', html: t })); });
+      huelle.appendChild(window.el('div', { class: 'buttons' }, knopf('Los geht’s', 'kfb-los', weiter)));
+    } else if (pos.art === 'anleitung') {
+      var inst = INSTRUMENTE[pos.k];
+      titel.textContent = inst.title;
+      zaehler.textContent = 'Fragebogen ' + (pos.k + 1) + ' von ' + INSTRUMENTE.length + ' · ' + inst.questions.length + ' Fragen';
+      balken.style.width = Math.round(100 * ersteVon(pos.k) / n) + '%';
+      huelle.appendChild(window.el('p', { class: 'intro', html: inst.instruction }));
+      huelle.appendChild(window.el('div', { class: 'buttons' }, knopf('Weiter', 'kfb-weiter', weiter)));
+    } else if (pos.art === 'sicherheit') {
+      titel.textContent = 'Ein wichtiger Hinweis';
+      zaehler.textContent = INSTRUMENTE[0].name + ' – Frage 9/9';
+      balken.style.width = Math.round(100 * (NACH_SCHLUESSEL[PHQ9_9] + 1) / n) + '%';
+      var box = window.el('div', { class: 'kfb-sicherheit', 'data-rolle': 'sicherheitshinweis' },
+        window.el('p', { text: 'Danke für Ihre offene Antwort. Diese Antwort ist uns wichtig.' }),
+        window.el('p', { text: IST_FERN
+          ? 'Bitte melden Sie sich bald in der Praxis, damit wir darüber sprechen können.'
+          : 'Bitte sprechen Sie das Praxisteam an, bevor Sie gehen. Die Ärztin oder der Arzt nimmt sich dafür Zeit.' }),
+        window.el('p', { html: 'Wenn die Gedanken gerade sehr stark sind oder Sie sich nicht sicher fühlen: ' +
+          'Notruf <a href="tel:112"><strong>112</strong></a>. Telefonseelsorge <a href="tel:08001110111"><strong>0800 111 0 111</strong></a> ' +
+          'oder <a href="tel:08001110222"><strong>0800 111 0 222</strong></a>, kostenlos, rund um die Uhr.' }));
+      huelle.appendChild(box);
+      huelle.appendChild(window.el('div', { class: 'buttons' }, knopf('Verstanden, weiter', 'kfb-verstanden', function () {
+        z.stand.sicherheitshinweis.bestaetigt = new Date().toISOString();
+        weiter();
+      })));
+      z.stand.sicherheitshinweis = { gezeigt: new Date().toISOString(), bestaetigt: null };
+      speichere();
+    } else {
+      var f = FRAGEN[pos.i], ins = INSTRUMENTE[f.inst];
+      var gewaehlt = (z.stand.antworten[f.schluessel] || {}).wahl;
+      titel.textContent = ins.title;
+      zaehler.textContent = ins.name + ' – Frage ' + f.nr + '/' + ins.questions.length + ' · gesamt ' + (pos.i + 1) + ' von ' + n;
+      balken.style.width = Math.round(100 * pos.i / n) + '%';
+      huelle.setAttribute('data-schluessel', f.schluessel);
+      huelle.appendChild(window.el('p', { class: 'intro', html: ins.instruction }));
+      huelle.appendChild(window.el('p', { class: 'question-text', text: f.text }));
+      var liste = window.el('div', { class: 'options long-options' });
+      f.optionen.forEach(function (opt, j) {
+        var k = window.el('div', { class: 'option' + (gewaehlt === j ? ' selected' : ''), role: 'button', 'data-wahl': String(j) },
+          window.el('span', { class: 'option-indicator' }),
+          window.el('span', { class: 'option-text', text: opt.text }));
+        k.addEventListener('pointerup', function (ev) {
+          if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+          waehle(pos.i, j, k, liste);
+        });
+        liste.appendChild(k);
+      });
+      huelle.appendChild(liste);
+    }
+    inhalt.appendChild(huelle);
+    z.gezeigtUm = window.jetzt();
+    window.zeige('scr-kfb');
+  }
+
+  function waehle(i, j, knoten, liste) {
+    if (!z || z.sperre || z.pos.art !== 'frage' || z.pos.i !== i) return;
+    if (window.jetzt() - z.gezeigtUm < SPERRE_NACH_ANZEIGE_MS) return;
+    z.sperre = true;
+    var alle = liste.querySelectorAll('.option');
+    for (var x = 0; x < alle.length; x++) alle[x].classList.remove('selected');
+    knoten.classList.add('selected');
+    var f = FRAGEN[i];
+    z.stand.antworten[f.schluessel] = { wahl: j, punkte: f.optionen[j].value, zeit: new Date().toISOString() };
+    speichere();
+    setTimeout(function () {
+      if (!z || z.pos.art !== 'frage' || z.pos.i !== i) return;
+      zeige(naechste(z.pos));
+    }, 300);
+  }
+
+  function beende() {
+    var stand = z.stand, cb = z.fertig;
+    var a = stand.antworten;
+    var versuche = FRAGEN.filter(function (f) { return a[f.schluessel]; }).map(function (f) {
+      var x = a[f.schluessel];
+      return { schluessel: f.schluessel, instrument: INSTRUMENTE[f.inst].name, nr: f.nr, wahl: x.wahl,
+        antwort: f.optionen[x.wahl].text, punkte: f.optionen[x.wahl].value, zeit: x.zeit };
+    });
+    z = null;
+    cb({ versuche: versuche, kennwerte: werteFrageboegenAus(a), unterbrochen: [], uebung: [] });
+  }
+
+  // stand: Ergebnisobjekt des Rahmens (lauf.tests.k_frageboegen bzw. die offene Wiederholung); bei Fortsetzung mit Antworten.
+  function start(buehne, fertig, lauf, stand) {
+    stand = stand || {};
+    stand.antworten = stand.antworten || {};
+    z = { lauf: lauf, stand: stand, fertig: fertig, pos: { art: 'start' }, gezeigtUm: -Infinity, sperre: false };
+    bildschirm();
+    zeige(fortsetzPosition(stand));
+  }
+
+  // ---------- Bericht ----------
+  var esc = function (s) { return escapeHtml(s); };
+  function zahlText(x) { return typeof x === 'number' && isFinite(x) ? String(x) : '–'; }
+
+  function bericht(erg) {
+    var kopf = '<section class="bericht-block" data-teil="k_frageboegen"><h3>Fragebögen</h3>';
+    if (!erg || !erg.fertig) return kopf + '<p class="hinweis-leise">Fragebögen nicht abgeschlossen.</p></section>';
+    var a = erg.antworten || {};
+    var w = werteFrageboegenAus(a);
+    var h = kopf;
+    if (w.phq9Frage9 !== null && w.phq9Frage9 > 0) {
+      var f9 = FRAGEN[NACH_SCHLUESSEL[PHQ9_9]];
+      var sh = erg.sicherheitshinweis;
+      h += '<div class="kfb-warnung" id="kfb-frage9"><strong>PHQ-9, Frage 9: „' + esc(f9.text) + '“ – Antwort „' +
+        esc(f9.optionen[a[PHQ9_9].wahl].text) + '“ (' + w.phq9Frage9 + ' von 3 Punkten). Bitte zeitnah ansprechen.</strong>' +
+        (sh && sh.bestaetigt ? '<br><span class="hinweis-leise">Der Hinweis auf Praxis, Notruf und Telefonseelsorge wurde gezeigt und bestätigt.</span>' : '') +
+        '</div>';
+    }
+    var R = ' style="text-align:right"';
+    var zeile = function (name, wert, bereich, einordnung) {
+      return '<tr><td>' + name + '</td><td' + R + '><span class="kennwert">' + wert + '</span></td><td>' + bereich + '</td><td>' + esc(einordnung || '–') + '</td></tr>';
+    };
+    var leer = function (x) { return x === null; };
+    var zusatz = function (t) { return '<br><span class="hinweis-leise">' + t + '</span>'; };
+    h += '<table class="tabelle" id="kfb-summen"><thead><tr><th>Fragebogen</th><th' + R + '>Wert</th><th>Bereich</th><th>Einordnung</th></tr></thead><tbody>';
+    h += zeile('PHQ-9', leer(w.phq9) ? '–' : w.phq9.summe, '0–27', w.phq9 && w.phq9.einordnung);
+    h += zeile('GAD-2', leer(w.gad2) ? '–' : w.gad2.summe, '0–6', w.gad2 && w.gad2.einordnung);
+    h += zeile('DASS-21 Stress', leer(w.dassStress) ? '–' : w.dassStress.summe,
+      '0–42' + (leer(w.dassStress) ? '' : zusatz('Rohwert ' + w.dassStress.roh + ' × 2')), w.dassStress && w.dassStress.einordnung);
+    h += zeile('5SH-Schlafindex', leer(w.schlafindex) ? '–' : w.schlafindex.summe,
+      '0–100' + zusatz((leer(w.schlafindex) ? '' : 'Rohwert ' + w.schlafindex.roh + ' von 32, ') + 'hoher Wert = besser'), w.schlafindex && w.schlafindex.einordnung);
+    h += zeile('WHO-5', leer(w.who5) ? '–' : w.who5.summe,
+      '0–25' + (leer(w.who5) ? '' : zusatz(w.who5.prozent + ' %')), w.who5 && w.who5.einordnung);
+    h += '</tbody></table><p class="hinweis-leise">Einordnung mit dem Wortlaut des Psychometrie-Fragebogens der Praxis.</p>';
+
+    var sw = w.schlafWarnzeichen;
+    var warn = [8, 9, 10].filter(function (i) { return punkteVon(a, 'Schlafindex_' + i) === 1; });
+    h += '<h4>Schlafindex, Zusatzfragen: ärztlich besprechen</h4>';
+    if (!warn.length) h += '<p class="hinweis-leise">Keine der Zusatzfragen mit „Ja“ beantwortet.</p>';
+    else {
+      h += '<ul id="kfb-schlaf-warn">';
+      warn.forEach(function (i) { h += '<li>' + esc(FRAGEN[NACH_SCHLUESSEL['Schlafindex_' + i]].text) + ' – <strong>Ja</strong></li>'; });
+      h += '</ul>';
+      if (sw.flagAtmung) h += '<p class="markiert">' + esc(FLAG_ATMUNG) + '</p>';
+      if (sw.flagBeine) h += '<p class="markiert">' + esc(FLAG_BEINE) + '</p>';
+    }
+
+    h += '<table class="tabelle tabelle-lang" id="kfb-antworten"><thead><tr><th>Nr.</th><th>Frage</th><th>Antwort</th><th class="zahl">Punkte</th></tr></thead><tbody>';
+    var letzte = -1;
+    FRAGEN.forEach(function (f) {
+      if (f.inst !== letzte) { letzte = f.inst; h += '<tr class="gruppe"><td colspan="4">' + esc(INSTRUMENTE[f.inst].title) + '</td></tr>'; }
+      var x = a[f.schluessel];
+      var p = punkteVon(a, f.schluessel);
+      var mark = (f.schluessel === PHQ9_9 && p > 0) || (!f.gewertet && p === 1);
+      h += '<tr' + (mark ? ' class="markiert"' : '') + '><td class="schluessel">' + f.nr + '</td><td>' + esc(f.text) + '</td><td>' +
+        (x && p !== null ? esc(f.optionen[x.wahl].text) : '<span class="hinweis-leise">keine Antwort</span>') +
+        (f.gewertet ? '' : ' <span class="hinweis-leise">(nicht gewertet)</span>') + '</td><td class="zahl">' +
+        (p === null ? '' : f.gewertet ? String(p) : '–') + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    h += '<p class="hinweis-leise">Wortlaut, Punkte und Einordnung wie im Psychometrie-Fragebogen der Praxis. DASS-21 Stress: Rohwert × 2. ' +
+      '5SH-Schlafindex: Fragen 1–8, Rohwert 0–32 auf 0–100 umgerechnet; Fragen 9–11 gehen nicht in den Index ein. WHO-5: Rohwert × 4 = Prozent.</p>';
+    return h + '</section>';
+  }
+
+  function vergleich(erg) {
+    var w = werteFrageboegenAus((erg && erg.antworten) || {});
+    var v = function (x) { return x ? x.summe : null; };
+    return [
+      { label: 'PHQ-9', wert: v(w.phq9) },
+      { label: 'GAD-2', wert: v(w.gad2) },
+      { label: 'DASS-Stress', wert: v(w.dassStress) },
+      { label: 'Schlafindex', wert: v(w.schlafindex) },
+      { label: 'WHO-5', wert: v(w.who5) }
+    ];
+  }
+
+  // Fernfassung: Hinweis auf baldiges Senden, wenn PHQ-9 Frage 9 in irgendeiner Durchführung über 0 liegt.
+  function dringend(lauf) {
+    if (!lauf) return false;
+    var kand = [(lauf.tests || {}).k_frageboegen].concat((lauf.wiederholungen || {}).k_frageboegen || []);
+    var wo = lauf.wiederholungOffen;
+    if (wo && wo.teil === 'k_frageboegen') kand.push(wo.ergebnis);
+    return kand.some(function (x) { return x && phq9Frage9Positiv(x.antworten); });
+  }
+
+  if (typeof registriereTest === 'function') {
+    registriereTest({
+      id: 'k_frageboegen', titel: 'Fragebögen', dauerMin: 12, fortsetzbar: true,
+      start: start, bericht: bericht, vergleich: vergleich,
+      hinweisFern: function (lauf) { return dringend(lauf) ? 'Bitte senden Sie die Ergebnisse bald an die Praxis.' : null; }
+    });
+  }
+  window.FB_INSTRUMENTE = INSTRUMENTE;
+  window.FB_FRAGEN = FRAGEN;
+  window.FB_EINORDNUNG = EINORDNUNG;
+  window.werteFrageboegenAus = werteFrageboegenAus;
+  window.fbFortsetzPosition = fortsetzPosition;
+  window.fbDringend = dringend;
+})();
+
+;
 // ---- 80_auswertung.js ----
 /* 80_auswertung.js – Arztseite: Laufliste, Bericht, Druck, JSON, Löschen (Paket A). */
 (function () {
@@ -3658,8 +4187,9 @@ var TESTSATZ = 'kognition';
             return esc(teilName(id)) + ' <span class="hinweis-leise">(' + esc(teilStatus(lauf, id)) + ')</span>';
         }).join(', ');
         var zuhause = lauf.ort === 'zuhause';
-        return (IST_KOG ? '<h1>Kognition – Erprobung – Auswertung</h1><p class="hinweis-leise" id="satz-hinweis-bericht">' +
-                'Erprobungsversion, nicht normiert, nicht zur Beurteilung von Patienten. Rohwerte ohne Vergleichsgruppe.</p>'
+        return (IST_KOG ? '<h1>Fragebögen und Kognition – Auswertung</h1><p class="hinweis-leise" id="satz-hinweis-bericht">' +
+                'Die Fragebögen sind etablierte Instrumente. Die kognitiven Tests sind eine Erprobungsversion, nicht normiert; ' +
+                'ihre Werte sind Rohwerte ohne Vergleichsgruppe.</p>'
                 : '<h1>ADHS-Check – Auswertung</h1>') +
             (zuhause ? '<div class="ort-hinweis" id="ort-hinweis"><strong>Ort: zu Hause, unbeaufsichtigt</strong><br>Gerät: ' +
                 esc(geraetText(lauf)) + '</div>' : '') +
@@ -3858,7 +4388,9 @@ var TESTSATZ = 'kognition';
     }
     function laufName(lauf) { return (lauf.kuerzel || '?') + ', ' + datumZeit(lauf.start); }
     function testUeberschrift(id) {
-        var t = testVon(id), i = (window.TEST_REIHENFOLGE || []).indexOf(id);
+        // Die Fragebögen (k_frageboegen) zählen nicht als Test; die Nummern der Tests bleiben wie bisher.
+        var reihe = (window.TEST_REIHENFOLGE || []).filter(function (x) { return x !== 'k_frageboegen'; });
+        var t = testVon(id), i = reihe.indexOf(id);
         var titel = t ? t.titel : id;
         return i < 0 ? titel : 'Test ' + (i + 1) + ': ' + titel;
     }
@@ -3935,7 +4467,7 @@ var TESTSATZ = 'kognition';
     }
 
     function abschnittTests(lauf, vgl) {
-        var h = '<div class="bericht-block"><h3>' + (IST_KOG ? '2' : '5') + '. Tests</h3>';
+        var h = '<div class="bericht-block"><h3>' + (IST_KOG ? '2. Fragebögen und Tests' : '5. Tests') + '</h3>';
         if (vgl) h += abschnittVergleich(lauf, vgl);
         var ids = sortiereTests(Object.keys(lauf.tests || {}));
         if (!ids.length) return h + '<p class="hinweis-leise">Kein Test gelaufen.</p></div>';
@@ -3972,7 +4504,8 @@ var TESTSATZ = 'kognition';
             html = abschnittKopf(lauf) +
                 vergleichWahl(lauf) +
                 '<div id="bericht-tests">' + abschnittTests(lauf, null) + '</div>' +
-                '<div class="bericht-fuss">Erprobungsversion mit nicht normierten Tests. Die Werte sind Rohwerte ohne Vergleichsgruppe.</div>';
+                '<div class="bericht-fuss">Fragebögen: etablierte Instrumente, Auswertung wie im Psychometrie-Fragebogen der Praxis. ' +
+                'Kognitive Tests: Erprobungsversion, nicht normiert; die Werte sind Rohwerte ohne Vergleichsgruppe.</div>';
         } else {
             var aw = frischeAuswertung(lauf);
             html = abschnittKopf(lauf) +
@@ -4118,10 +4651,11 @@ var TESTSATZ = 'kognition';
     // FERN setzt build.py vor alle Skripte (Praxis false, Fernfassung true); ohne Bau gilt Praxis.
     var IST_FERN = typeof FERN !== 'undefined' && FERN === true;
     var ORT = IST_FERN ? 'zuhause' : 'praxis';
-    // Testsatz (10_kern.js): 'adhs' mit Fragebogen und sechs Tests, 'kognition' (Erprobung) ohne Fragebogen.
+    // Testsatz (10_kern.js): 'adhs' mit ADHS-Fragebogen und sechs Tests, 'kognition' mit den Fragebögen der Praxis
+    // (als Teil k_frageboegen) und den kognitiven Tests (Erprobung).
     var SATZ = window.SATZ || 'adhs';
     var IST_KOG = SATZ === 'kognition';
-    var SATZ_TITEL = IST_KOG ? 'Kognition – Erprobung' : 'ADHS-Check';
+    var SATZ_TITEL = IST_KOG ? 'Fragebögen und Kognition' : 'ADHS-Check';
 
     var gebunden = false;
     var aktuell = null;        // Lauf, dessen Übersicht oder Ende gerade gilt
@@ -4198,8 +4732,13 @@ var TESTSATZ = 'kognition';
         var lauf = window.Speicher.lade(id);
         if (lauf) {
             var etwasErledigt = alleTeile().some(function (t) { return status(lauf, t.id).erledigt; });
-            if (etwasErledigt) delete lauf.wiederholungOffen;
-            else lauf.verworfen = iso();
+            if (etwasErledigt) {
+                delete lauf.wiederholungOffen;
+                // Fortsetzbare Teile (Fragebögen) beginnen nach dem Verwerfen von vorn.
+                window.TESTS.forEach(function (t) {
+                    if (t.fortsetzbar && lauf.tests[t.id] && lauf.tests[t.id].fertig !== true) delete lauf.tests[t.id];
+                });
+            } else lauf.verworfen = iso();
             lauf.fortschritt = { schritt: 'uebersicht', frage: 0 };
             window.Speicher.speichere(lauf);
         }
@@ -4378,7 +4917,10 @@ var TESTSATZ = 'kognition';
 
     function starteTest(lauf, id, wiederholung) {
         var test = window.TESTS.find(function (t) { return t.id === id; });
-        var r = { beginn: iso(), fertig: false };
+        // Fortsetzbare Teile (test.fortsetzbar) übernehmen ein angefangenes, nicht abgeschlossenes Ergebnis.
+        var wo = lauf.wiederholungOffen;
+        var alt = wiederholung ? (wo && wo.teil === id ? wo.ergebnis : null) : lauf.tests[id];
+        var r = (test.fortsetzbar && alt && alt.fertig !== true) ? alt : { beginn: iso(), fertig: false };
         if (wiederholung) lauf.wiederholungOffen = { teil: id, ergebnis: r };
         else lauf.tests[id] = r;
         lauf.fortschritt = { schritt: id, frage: 0 };
@@ -4413,7 +4955,7 @@ var TESTSATZ = 'kognition';
         }
 
         try {
-            test.start(buehne, fertig, lauf);
+            test.start(buehne, fertig, lauf, r);
         } catch (e) {
             window.wachFreigeben();
             r.fehler = String(e && e.message || e);
@@ -4491,6 +5033,12 @@ var TESTSATZ = 'kognition';
     function zeigeSenden(ziel, lauf) {
         ziel.innerHTML = '';
         if (!IST_FERN) return;
+        // Teile können einen dringenden Hinweis liefern (Fragebögen: PHQ-9 Frage 9 über 0).
+        window.TESTS.forEach(function (t) {
+            var text = null;
+            try { text = typeof t.hinweisFern === 'function' ? t.hinweisFern(lauf) : null; } catch (e) { text = null; }
+            if (text) ziel.appendChild(window.el('p', { class: 'senden-dringend', 'data-rolle': 'senden-dringend', text: text }));
+        });
         var meldung = window.el('p', { class: 'senden-status', 'data-rolle': 'senden-status' });
         ziel.appendChild(window.el('div', { class: 'senden' },
             window.el('button', { class: 'btn-primary btn-senden', type: 'button', 'data-rolle': 'senden', text: 'Ergebnis an die Praxis senden',
@@ -4594,15 +5142,15 @@ var TESTSATZ = 'kognition';
         document.documentElement.classList.add('fern');
     }
 
-    // Testsatz Kognition: eigener Titel und Hinweis auf die Erprobung.
+    // Testsatz Kognition: eigener Titel und Hinweis (Fragebögen etabliert, kognitive Tests in Erprobung).
     function richteSatzEin() {
         if (!IST_KOG) return;
-        document.title = 'Kognition – Erprobung – Five Senses Health';
+        document.title = SATZ_TITEL + ' – Five Senses Health';
         var meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-        if (meta) meta.setAttribute('content', 'Kognition');
+        if (meta) meta.setAttribute('content', 'Fragebögen');
         document.getElementById('start-titel').textContent = SATZ_TITEL;
         var h = document.getElementById('start-satz-hinweis');
-        h.textContent = 'Erprobungsversion, nicht normiert, nicht zur Beurteilung von Patienten.';
+        h.textContent = 'Die Fragebögen sind etablierte Instrumente. Die kognitiven Tests sind eine Erprobungsversion, nicht normiert.';
         h.hidden = false;
         document.documentElement.classList.add('satz-kognition');
     }
