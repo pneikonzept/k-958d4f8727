@@ -335,6 +335,47 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .senden-text { margin-top: 12px; font-size: 16px; color: var(--text-light); line-height: 1.5; }
 .senden-status { margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--primary); }
 .senden-status:empty { display: none; }
+/* Pause in einem Teil: oben, gleich in Fragebögen, Tests und Zwischenbildschirmen */
+.pause-leiste { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 12px; }
+.btn-pause {
+    flex: none;
+    min-height: 48px;
+    padding: 8px 18px;
+    font-size: 17px;
+    font-weight: 600;
+    background: var(--white);
+    color: var(--primary);
+    border: 2px solid var(--primary);
+    border-radius: 12px;
+    max-width: 100%;
+}
+.btn-pause:active:not(:disabled) { background: #e6efee; }
+.pause-hinweis { font-size: 14px; color: var(--text-light); line-height: 1.35; }
+#scr-pause .pause-hinweis, #scr-warten .pause-hinweis { margin-top: 8px; text-align: center; }
+#scr-test .pause-leiste { flex: none; gap: 2px; padding: max(8px, env(safe-area-inset-top, 0px)) 16px 0; margin: 0; }
+#scr-test .btn-pause { min-height: 46px; padding: 6px 16px; font-size: 16px; }
+#scr-test .pause-hinweis { font-size: 13px; }
+.weitermachen { margin: 10px 0 4px; font-size: 16px; line-height: 1.5; color: var(--primary-dark); font-weight: 500; }
+.teil-karte.begonnen { border-left-color: var(--primary); }
+.teil-karte.begonnen .teil-status { color: var(--primary); font-weight: 600; }
+.teil-karte.abgebrochen { border-left-color: var(--danger); }
+.teil-karte.abgebrochen .teil-status { color: var(--danger); font-weight: 600; }
+/* Senden als Textnachricht (Fernfassung) */
+.senden .buttons { margin-top: 12px; }
+.senden-feld { margin-top: 12px; }
+textarea.feld.senden-code, textarea.feld.import-feld {
+    min-height: 160px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.35;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+    resize: vertical;
+}
+.senden .fuss-link .link-leise { min-height: 48px; text-decoration: underline; }
+.import-text { margin: 0 0 20px; }
+.import-text .feld-label { margin-top: 0; }
+.import-text .knopfleiste { margin: 12px 0 0; }
 .senden-dringend { margin-top: 18px; padding: 12px 16px; border-radius: 12px; background: #fff4e0; border-left: 6px solid var(--gold); font-size: 17px; font-weight: 700; color: var(--primary-dark); }
 
 /* Fragebögen (Satz kognition): ruhiger Sicherheitshinweis nach PHQ-9 Frage 9, Hervorhebung im Bericht */
@@ -659,6 +700,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
             <label class="feld-label" for="start-kuerzel">Kürzel</label>
             <input id="start-kuerzel" class="feld" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. AB12">
             <p id="start-hinweis" class="hinweis-leise">Kein Name, nur ein Kürzel aus Großbuchstaben und Ziffern (höchstens 12 Zeichen).</p>
+            <p id="start-weitermachen" class="weitermachen">Sie können jederzeit aufhören. Alles bleibt auf diesem Gerät gespeichert, und Sie machen später an derselben Stelle weiter.</p>
             <p id="start-fehler" class="fehlertext"></p>
             <div class="buttons">
                 <button id="start-weiter" class="btn-primary" type="button">Weiter</button>
@@ -674,6 +716,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
         <div class="card">
             <h1 id="uebersicht-titel">Übersicht</h1>
             <p class="intro">Tippen Sie auf einen Teil, um ihn zu machen. Sie können die Teile auch an verschiedenen Tagen machen.</p>
+            <p id="uebersicht-weitermachen" class="weitermachen" hidden>Sie können jederzeit aufhören. Alles bleibt auf diesem Gerät gespeichert, und Sie machen später an derselben Stelle weiter.</p>
             <div id="uebersicht-fern-hinweis" class="fern-hinweis" hidden>Ihre Angaben bleiben auf diesem Gerät. Bitte öffnen Sie den Link jedes Mal im selben Browser und schicken Sie nach jedem Termin einen Zwischenstand an die Praxis. Wird die Seite etwa 7 Tage nicht benutzt, kann Safari auf dem iPhone die gespeicherten Daten löschen.</div>
             <div id="uebersicht-teile" class="teile"></div>
             <p id="uebersicht-alle-erledigt" class="intro" hidden>Alle Teile sind erledigt. Vielen Dank.</p>
@@ -691,6 +734,10 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 <!-- Anleitung vor dem Fragebogen -->
 <section class="screen" id="scr-anleitung">
     <div class="container">
+        <div class="pause-leiste" data-rolle="pause-leiste">
+            <button id="anleitung-pause" class="btn-pause" type="button" data-rolle="pause">Pause – später weitermachen</button>
+            <p class="pause-hinweis">Ihre Antworten sind gespeichert.</p>
+        </div>
         <div class="card">
             <h1>Fragebogen</h1>
             <p class="intro">Auf den folgenden Seiten finden Sie Fragen zu Konzentration, Unruhe und Ihrem Alltag, heute und in Ihrer Kindheit.</p>
@@ -706,6 +753,10 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 <!-- Eine Frage -->
 <section class="screen" id="scr-frage">
     <div class="container">
+        <div class="pause-leiste" data-rolle="pause-leiste">
+            <button id="frage-pause" class="btn-pause" type="button" data-rolle="pause">Pause – später weitermachen</button>
+            <p class="pause-hinweis">Ihre Antworten sind gespeichert.</p>
+        </div>
         <div class="progress-container">
             <div class="progress-bar-bg"><div id="frage-balken" class="progress-bar" style="width:0%"></div></div>
             <div id="frage-zaehler" class="progress-text"></div>
@@ -723,6 +774,10 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 <!-- Freies Feld zu einer Frage -->
 <section class="screen" id="scr-frei">
     <div class="container">
+        <div class="pause-leiste" data-rolle="pause-leiste">
+            <button id="frei-pause" class="btn-pause" type="button" data-rolle="pause">Pause – später weitermachen</button>
+            <p class="pause-hinweis">Ihre Antworten sind gespeichert.</p>
+        </div>
         <div class="card">
             <h2 id="frei-abschnitt"></h2>
             <p id="frei-frage" class="question-text"></p>
@@ -747,8 +802,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
             <p class="gross-text">Kurze Pause. Weiter, wenn Sie bereit sind.</p>
             <button id="pause-weiter" class="btn-primary btn-riesig" type="button">Weiter</button>
             <div class="buttons">
-                <button id="pause-beenden" class="btn-secondary" type="button">Für heute beenden</button>
+                <button id="pause-beenden" class="btn-pause" type="button" data-rolle="pause">Pause – später weitermachen</button>
             </div>
+            <p class="pause-hinweis">Ihre Antworten sind gespeichert.</p>
         </div>
     </div>
 </section>
@@ -762,8 +818,9 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
             <p id="warten-rest" class="gross-text"></p>
             <button id="warten-weiter" class="btn-primary btn-riesig" type="button" hidden>Weiter</button>
             <div class="buttons">
-                <button id="warten-spaeter" class="btn-secondary" type="button">Später machen</button>
+                <button id="warten-spaeter" class="btn-pause" type="button" data-rolle="pause">Pause – später weitermachen</button>
             </div>
+            <p class="pause-hinweis">Ihre Antworten sind gespeichert. Sie können diesen Teil später machen.</p>
         </div>
     </div>
 </section>
@@ -791,6 +848,13 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
                 <button id="arzt-import" class="btn-primary" type="button">Ergebnis laden</button>
             </div>
             <input id="arzt-import-datei" type="file" accept=".json,application/json" hidden>
+            <div class="import-text">
+                <label class="feld-label" for="arzt-import-text">Nachricht hier einfügen</label>
+                <textarea id="arzt-import-text" class="feld feld-gross import-feld" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Ganze Nachricht aus WhatsApp, Mail oder Nachrichten einfügen, mit den Zeilen -----5SH-ERGEBNIS-ANFANG----- und -----5SH-ERGEBNIS-ENDE-----"></textarea>
+                <div class="knopfleiste">
+                    <button id="arzt-import-uebernehmen" class="btn-primary" type="button">Übernehmen</button>
+                </div>
+            </div>
             <div id="arzt-import-meldung" class="import-meldung" hidden></div>
             <div id="arzt-liste-inhalt"></div>
             <div class="buttons">
@@ -1541,6 +1605,24 @@ var TESTSATZ = 'kognition';
             speichere();
             weiter(zustand.index);
         });
+        ['anleitung-pause', 'frage-pause', 'frei-pause'].forEach(function (id) {
+            document.getElementById(id).addEventListener('click', pausiere);
+        });
+    }
+
+    // „Pause – später weitermachen“: Antworten sind schon gespeichert; ein angefangener Freitext wird mitgesichert.
+    // Der Rahmen (90_start.js) zeigt die Übersicht; beim nächsten Start geht es an der ersten unbeantworteten Frage weiter.
+    function pausiere() {
+        if (!zustand) return;
+        if (document.getElementById('scr-frei').classList.contains('aktiv')) {
+            var k = KATALOG[zustand.index].schluessel;
+            var text = document.getElementById('frei-text').value.trim();
+            if (text) fb().frei[k] = text;
+            speichere();
+        }
+        zustand = null;
+        sperre = false;
+        if (window.TeilPause) window.TeilPause.pausiere();
     }
 
     // ziel (optional): Fragebogen-Objekt, das gefüllt wird (Wiederholung); sonst lauf.fragebogen.
@@ -1948,6 +2030,154 @@ var TESTSATZ = 'kognition';
 })();
 
 ;
+// ---- 36_ergebnistext.js ----
+/* 36_ergebnistext.js – Ergebnis als Textnachricht (Fernfassung senden, Praxis „Ergebnis laden“ aus eingefügtem Text).
+   Nachricht: eine Kopfzeile, dann der Code zwischen den Marken ANFANG und ENDE. Code = 5SH1.gz.<base64url(gzip(JSON))>
+   oder, ohne CompressionStream, 5SH1.raw.<base64url(JSON)>, in Zeilen zu 76 Zeichen.
+   Beim Lesen werden Text vor und nach den Marken, Zeilenumbrüche, eingefügte Leerzeichen, typografische Striche und
+   Anführungszeichen sowie Zitatzeichen („> “) übergangen. Ohne DOM; endet wie 30_kennwerte.js mit module.exports. */
+(function () {
+  'use strict';
+
+  var ANFANG = '-----5SH-ERGEBNIS-ANFANG-----';
+  var ENDE = '-----5SH-ERGEBNIS-ENDE-----';
+  var VORSATZ_GZ = '5SH1.gz.';
+  var VORSATZ_ROH = '5SH1.raw.';
+  var ZEILE = 76;
+
+  var MELDUNG = {
+    keine: 'Im eingefügten Text wurde kein Ergebnis gefunden. Bitte fügen Sie die ganze Nachricht ein, mit den Zeilen „' +
+      ANFANG + '“ und „' + ENDE + '“.',
+    unvollstaendig: 'Der Ergebniscode ist unvollständig oder beschädigt, vermutlich wurde die Nachricht abgeschnitten. ' +
+      'Bitte fügen Sie die ganze Nachricht ein oder lassen Sie sich das Ergebnis noch einmal senden.',
+    unbekannt: 'Der Ergebniscode hat ein unbekanntes Format. Bitte verwenden Sie die aktuelle Fassung der Seite.',
+    entpacken: 'Dieser Browser kann den Ergebniscode nicht entpacken. Bitte verwenden Sie einen aktuellen Browser (Safari, Chrome, Firefox oder Edge).'
+  };
+
+  function fehler(art) {
+    var e = new Error(MELDUNG[art] || art);
+    e.art = art;
+    return e;
+  }
+
+  function hatGzip() { return typeof CompressionStream === 'function'; }
+  function hatGunzip() { return typeof DecompressionStream === 'function'; }
+
+  // ---------- base64url ----------
+  function zuBase64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  // Nimmt base64url und Standard-base64 (mit oder ohne Auffüllung).
+  function ausBase64(text) {
+    var s = String(text).replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+    if (!/^[A-Za-z0-9+/]*$/.test(s) || s.length % 4 === 1) throw fehler('unvollstaendig');
+    while (s.length % 4) s += '=';
+    var bin;
+    try { bin = atob(s); } catch (e) { throw fehler('unvollstaendig'); }
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function durchStrom(bytes, strom) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(strom)).arrayBuffer()
+      .then(function (puffer) { return new Uint8Array(puffer); });
+  }
+
+  // ---------- Kodieren ----------
+  // obj: Datensatz eines Laufs. optionen.roh: ohne gzip (sonst gzip, wenn vorhanden). Liefert Promise<String> (ohne Umbrüche).
+  function kodiere(obj, optionen) {
+    var bytes = new TextEncoder().encode(JSON.stringify(obj));
+    if ((optionen && optionen.roh) || !hatGzip()) return Promise.resolve(VORSATZ_ROH + zuBase64url(bytes));
+    return durchStrom(bytes, new CompressionStream('gzip')).then(function (gz) { return VORSATZ_GZ + zuBase64url(gz); });
+  }
+
+  function umbrechen(code) {
+    var zeilen = [];
+    for (var i = 0; i < code.length; i += ZEILE) zeilen.push(code.slice(i, i + ZEILE));
+    return zeilen.join('\n');
+  }
+
+  function zwei(n) { return (n < 10 ? '0' : '') + n; }
+  function standText(d) {
+    return zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + zwei(d.getHours()) + ':' + zwei(d.getMinutes());
+  }
+
+  // Ganze Nachricht: Kopfzeile, Leerzeile, ANFANG, Code in Zeilen, ENDE. Liefert Promise<String>.
+  function nachricht(obj, titel, datum, optionen) {
+    var d = datum instanceof Date && !isNaN(datum) ? datum : new Date();
+    return kodiere(obj, optionen).then(function (code) {
+      return 'Ergebnis ' + titel + ' für ' + (obj && obj.kuerzel || '') + ', Stand ' + standText(d) + '. Bitte nicht verändern.\n\n' +
+        ANFANG + '\n' + umbrechen(code) + '\n' + ENDE;
+    });
+  }
+
+  // ---------- Finden ----------
+  // Typografische Striche → „-“, unsichtbare Zeichen entfernen.
+  function normalisiere(text) {
+    return String(text || '')
+      .replace(/[‐-―−﹘﹣－]/g, '-')
+      .replace(/[­​-‏⁠﻿]/g, '');
+  }
+
+  // Sucht den Code im Text. Liefert {code} oder {fehler: 'keine'|'unvollstaendig'}.
+  // Leerraum aller Art wird vorher entfernt (Umbrüche, CRLF, eingefügte Leerzeichen, auch innerhalb der Marken).
+  // Der Code endet nie auf „-“ (raw endet auf dem kodierten „}“, gzip auf der Länge mit führendem Nullbyte),
+  // daher gehören alle Bindestriche vor „5SH-ERGEBNIS-ENDE“ zur Marke.
+  function findeCode(text) {
+    var t = normalisiere(text).replace(/\s+/g, '');
+    var a = t.search(/5SH-ERGEBNIS-ANFANG/i);
+    var e = a < 0 ? t.search(/5SH-ERGEBNIS-ENDE/i) : t.slice(a).search(/5SH-ERGEBNIS-ENDE/i);
+    if (a < 0) return { fehler: e < 0 ? 'keine' : 'unvollstaendig' };
+    if (e < 0) return { fehler: 'unvollstaendig' };
+    // Zitatzeichen, Anführungszeichen und sonstige Zeichen außerhalb von base64 entfernen.
+    var innen = t.slice(a + '5SH-ERGEBNIS-ANFANG'.length, a + e).replace(/[^A-Za-z0-9+/=_.-]/g, '');
+    var start = innen.search(/5SH\d+\./);
+    if (start < 0) return { fehler: 'unvollstaendig' };
+    return { code: innen.slice(start).replace(/-+$/, '') };
+  }
+
+  // ---------- Dekodieren ----------
+  function dekodiere(code) {
+    return Promise.resolve().then(function () {
+      var gz = code.indexOf(VORSATZ_GZ) === 0, roh = code.indexOf(VORSATZ_ROH) === 0;
+      if (!gz && !roh) throw fehler('unbekannt');
+      var bytes = ausBase64(code.slice(gz ? VORSATZ_GZ.length : VORSATZ_ROH.length));
+      if (!bytes.length) throw fehler('unvollstaendig');
+      if (gz && !hatGunzip()) throw fehler('entpacken');
+      return (gz ? durchStrom(bytes, new DecompressionStream('gzip')) : Promise.resolve(bytes)).catch(function () {
+        throw fehler('unvollstaendig');
+      });
+    }).then(function (bytes) {
+      var text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { throw fehler('unvollstaendig'); }
+      try { return JSON.parse(text); } catch (e) { throw fehler('unvollstaendig'); }
+    });
+  }
+
+  // Ganze eingefügte Nachricht lesen. Liefert Promise<{lauf}> oder Promise<{fehler: art, text: Meldung}>.
+  function ausNachricht(text) {
+    var f = findeCode(text);
+    if (f.fehler) return Promise.resolve({ fehler: f.fehler, text: MELDUNG[f.fehler] });
+    return dekodiere(f.code).then(function (obj) { return { lauf: obj }; }, function (e) {
+      var art = (e && e.art) || 'unvollstaendig';
+      return { fehler: art, text: MELDUNG[art] || MELDUNG.unvollstaendig };
+    });
+  }
+
+  var api = {
+    ANFANG: ANFANG, ENDE: ENDE, VORSATZ_GZ: VORSATZ_GZ, VORSATZ_ROH: VORSATZ_ROH, ZEILE: ZEILE, MELDUNG: MELDUNG,
+    hatGzip: hatGzip, zuBase64url: zuBase64url, ausBase64: ausBase64, kodiere: kodiere, umbrechen: umbrechen,
+    nachricht: nachricht, normalisiere: normalisiere, findeCode: findeCode, dekodiere: dekodiere, ausNachricht: ausNachricht
+  };
+  if (typeof window !== 'undefined') window.ErgebnisText = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})();
+
+;
 // ---- 60_kog_basis.js ----
 /* 60_kog_basis.js – gemeinsame Teile des Testsatzes „Kognition – Erprobung“ (nur im Satz kognition gebaut).
    Reine Teile (ohne DOM): Wortlisten, Abrufwertung (tolerant), Levenshtein.
@@ -2077,10 +2307,18 @@ var TESTSATZ = 'kognition';
     return w;
   }
 
+  // „Pause – später weitermachen“ (90_start.js) oben auf Text- und Eingabeseiten, nie während eines Testblocks.
+  // pauseOpt.sichern(): Zwischenstand, an dem der Test später weitergeht; ohne: Test beginnt von vorn.
+  function pauseOben(w, pauseOpt) {
+    var p = typeof window !== 'undefined' && window.TeilPause ? window.TeilPause.leiste(pauseOpt) : null;
+    if (p) w.appendChild(p);
+  }
+
   // Textseite mit Knopf; löst auf, wenn der Knopf getippt wurde.
-  function textSeite(w, absaetze, beispiel, knopfText) {
+  function textSeite(w, absaetze, beispiel, knopfText, pauseOpt) {
     return new Promise(function (fertigSeite) {
       w.innerHTML = '';
+      pauseOben(w, pauseOpt);
       var box = knoten('div', 'max-width:820px;margin:auto;padding:3vh 5vw;display:flex;flex-direction:column;' +
         'align-items:center;gap:2.6vh;text-align:center;box-sizing:border-box;width:100%;');
       absaetze.forEach(function (t) {
@@ -2186,11 +2424,22 @@ var TESTSATZ = 'kognition';
   // ---------- Freie Wiedergabe von Wörtern ----------
   // Textfeld + „Hinzufügen“ (Enter fügt auch hinzu), Liste der eingetragenen Wörter, „Fertig“.
   // Löst auf mit {eingaben: [{text, ms}], dauerMs}. u: Unterbrechung (Eingaben während „angehalten“ gesperrt).
-  function freieWiedergabe(w, titel, hinweis, u) {
+  // opt.vorher: {eingaben, dauerMs} aus einem Zwischenstand (nach „Pause“), die Eingabe geht damit weiter.
+  // opt.sichern({eingaben, dauerMs}): Zwischenstand für „Pause“; ohne: Pause lässt den Test von vorn beginnen.
+  function freieWiedergabe(w, titel, hinweis, u, opt) {
+    var o = opt || {};
     return new Promise(function (fertigEingabe) {
       w.innerHTML = '';
-      var beginn = jetzt();
-      var eingaben = [], abgeschlossen = false, nachfrage = false;
+      var vorher = o.vorher || null;
+      var beginn = jetzt() - ((vorher && vorher.dauerMs) || 0);
+      var eingaben = vorher && Array.isArray(vorher.eingaben) ? vorher.eingaben.slice() : [], abgeschlossen = false, nachfrage = false;
+      pauseOben(w, {
+        sichern: o.sichern ? function () {
+          if (feld.value.trim()) fuegeHinzu();
+          abgeschlossen = true;
+          return o.sichern({ eingaben: eingaben.slice(), dauerMs: Math.round(jetzt() - beginn) });
+        } : null
+      });
       var box = knoten('div', 'width:100%;max-width:760px;margin:0 auto;padding:2.5vh 5vw;box-sizing:border-box;' +
         'display:flex;flex-direction:column;gap:1.6vh;min-height:0;flex:1;');
       box.appendChild(knoten('p', 'margin:0;font-size:' + TEXT_GROESSE + ';font-weight:600;line-height:1.3;', titel));
@@ -2222,7 +2471,7 @@ var TESTSATZ = 'kognition';
       var meldung = knoten('p', 'margin:0;min-height:1.3em;font-size:clamp(0.95rem,1vw + 0.7rem,1.2rem);color:#8A3B2E;', '');
       meldung.setAttribute('data-rolle', 'meldung');
       box.appendChild(meldung);
-      var fertigKnopf = taste('Fertig', 'align-self:center;min-height:60px;min-width:min(220px,60vw);padding:0 28px;font:inherit;' +
+      var fertigKnopf = taste('Fertig', 'flex:0 0 auto;align-self:center;min-height:60px;min-width:min(220px,60vw);padding:0 28px;font:inherit;' +
         'font-size:clamp(1.2rem,3vw,1.5rem);font-weight:600;color:' + PETROL + ';background:#fff;border:2px solid ' + PETROL + ';' +
         'border-radius:14px;cursor:pointer;touch-action:none;', function () {
           if (abgeschlossen || (u && u.aktiv)) return false;
@@ -2239,6 +2488,15 @@ var TESTSATZ = 'kognition';
       fertigKnopf.setAttribute('data-rolle', 'fertig');
       box.appendChild(fertigKnopf);
       w.appendChild(box);
+      eingaben.forEach(function (e) { zeigeEintrag(e.text); });
+
+      function zeigeEintrag(t) {
+        var chip = knoten('span', 'display:inline-block;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid rgba(15,81,86,.35);' +
+          'font-size:18px;line-height:1.3;color:' + DUNKEL + ';max-width:100%;overflow-wrap:anywhere;', t);
+        chip.setAttribute('data-rolle', 'eintrag');
+        liste.appendChild(chip);
+        liste.scrollTop = liste.scrollHeight;
+      }
 
       function fuegeHinzu() {
         var t = feld.value.trim().slice(0, 30);
@@ -2248,11 +2506,7 @@ var TESTSATZ = 'kognition';
         eingaben.push({ text: t, ms: Math.round(jetzt() - beginn) });
         meldung.textContent = '';
         nachfrage = false;
-        var chip = knoten('span', 'display:inline-block;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid rgba(15,81,86,.35);' +
-          'font-size:18px;line-height:1.3;color:' + DUNKEL + ';max-width:100%;overflow-wrap:anywhere;', t);
-        chip.setAttribute('data-rolle', 'eintrag');
-        liste.appendChild(chip);
-        liste.scrollTop = liste.scrollHeight;
+        zeigeEintrag(t);
         try { feld.focus({ preventScroll: true }); } catch (e) { /* egal */ }
       }
       feld.addEventListener('keydown', function (e) {
@@ -2350,54 +2604,74 @@ var TESTSATZ = 'kognition';
     null, 'Weiter');
   }
 
-  function start(buehne, fertig) {
+  // r: Ergebnisobjekt des Rahmens; trägt es einen Zwischenstand (Pause in der Eingabe eines Durchgangs), geht es
+  // in dieser Eingabe mit den schon eingetragenen Wörtern weiter (Erklärung, Übung und Darbietung entfallen).
+  function start(buehne, fertig, lauf, r) {
+    var zs = r && r.zwischenstand && r.zwischenstand.schritt === 'eingabe' ? r.zwischenstand : null;
     (async function () {
       var w = K.wurzel(buehne);
-      var unterbrochen = [];
+      var unterbrochen = zs ? (zs.unterbrochen || []).slice() : [];
       var phase = 'sonst', aktNr = 0;
       var u = K.unterbrechung(w, unterbrochen, function () {
         if (phase !== 'darbietung') u.angehalten(aktNr);
       });
       u.an();
       try {
-        await K.textSeite(w, [
-          'Gleich sehen Sie nacheinander 12 Wörter, jedes für 2 Sekunden.',
-          'Merken Sie sich so viele wie möglich. Danach schreiben Sie alle Wörter auf, an die Sie sich erinnern, in beliebiger Reihenfolge.',
-          'Die Wörter kommen zweimal. Später werden Sie noch einmal nach ihnen gefragt.'
-        ], null, 'Eingabe üben');
+        var uebung = zs ? (zs.uebung || []) : [];
+        if (!zs) {
+          await K.textSeite(w, [
+            'Gleich sehen Sie nacheinander 12 Wörter, jedes für 2 Sekunden.',
+            'Merken Sie sich so viele wie möglich. Danach schreiben Sie alle Wörter auf, an die Sie sich erinnern, in beliebiger Reihenfolge.',
+            'Die Wörter kommen zweimal. Später werden Sie noch einmal nach ihnen gefragt.'
+          ], null, 'Eingabe üben');
 
-        // Übung: nur die Eingabe
-        var uebung = [];
-        var ue = await K.freieWiedergabe(w, 'Zum Üben: Tragen Sie das Wort „' + UEBUNGSWORT + '“ ein.',
-          'Tippen Sie danach auf „Hinzufügen“ und dann auf „Fertig“.', u);
-        var ok = ue.eingaben.some(function (e) { return K.normalisiere(e.text) === K.normalisiere(UEBUNGSWORT); });
-        uebung.push({ eingaben: ue.eingaben, richtig: ok });
-        if (u.offen()) await u.offen();
-        await rueckmeldungSeite(w, ok);
+          // Übung: nur die Eingabe
+          var ue = await K.freieWiedergabe(w, 'Zum Üben: Tragen Sie das Wort „' + UEBUNGSWORT + '“ ein.',
+            'Tippen Sie danach auf „Hinzufügen“ und dann auf „Fertig“.', u);
+          var ok = ue.eingaben.some(function (e) { return K.normalisiere(e.text) === K.normalisiere(UEBUNGSWORT); });
+          uebung.push({ eingaben: ue.eingaben, richtig: ok });
+          if (u.offen()) await u.offen();
+          await rueckmeldungSeite(w, ok);
+        }
 
-        var versuche = [];
+        var versuche = zs ? (zs.versuche || []).slice() : [];
         var texte = [
           ['Jetzt beginnt der erste Durchgang.', 'Schauen Sie auf den Bildschirm und merken Sie sich die Wörter.'],
           ['Jetzt kommen dieselben Wörter noch einmal, in derselben Reihenfolge.',
             'Schreiben Sie danach wieder alle auf, an die Sie sich erinnern, auch die, die Sie schon beim ersten Mal genannt haben.']
         ];
         var darbietungEnde = null;
-        for (var d = 1; d <= 2; d++) {
+        for (var d = zs ? zs.durchgang : 1; d <= 2; d++) {
           aktNr = d;
-          await K.textSeite(w, texte[d - 1], null, 'Start');
-          var wiederholt = 0, da;
-          for (;;) {
-            phase = 'darbietung';
-            da = await darbieten(w, u);
-            phase = 'sonst';
-            if (da) break;
-            wiederholt++;
-            await u.angehalten(d);          // Darbietung unterbrochen: Durchgang von vorn zeigen
+          var wiederholt = 0, da, vorher = null;
+          if (zs && d === zs.durchgang) {
+            da = { dauerMs: zs.darbietungMs };
+            wiederholt = zs.darbietungWiederholt || 0;
+            darbietungEnde = zs.darbietungEnde || null;
+            vorher = { eingaben: zs.eingaben || [], dauerMs: zs.dauerMs || 0 };
+          } else {
+            await K.textSeite(w, texte[d - 1], null, 'Start');
+            for (;;) {
+              phase = 'darbietung';
+              da = await darbieten(w, u);
+              phase = 'sonst';
+              if (da) break;
+              wiederholt++;
+              await u.angehalten(d);          // Darbietung unterbrochen: Durchgang von vorn zeigen
+            }
+            darbietungEnde = new Date().toISOString();
           }
-          darbietungEnde = new Date().toISOString();
           phase = 'eingabe';
           var e = await K.freieWiedergabe(w, 'Welche Wörter haben Sie sich gemerkt?',
-            'Ein Wort nach dem anderen, in beliebiger Reihenfolge. Die Rechtschreibung ist nicht wichtig.', u);
+            'Ein Wort nach dem anderen, in beliebiger Reihenfolge. Die Rechtschreibung ist nicht wichtig.', u, {
+              vorher: vorher,
+              sichern: function (stand) {
+                u.ab();
+                return { schritt: 'eingabe', durchgang: d, eingaben: stand.eingaben, dauerMs: stand.dauerMs,
+                  darbietungMs: da.dauerMs, darbietungWiederholt: wiederholt, darbietungEnde: darbietungEnde,
+                  versuche: versuche.slice(), uebung: uebung, unterbrochen: unterbrochen.slice() };
+              }
+            });
           phase = 'sonst';
           if (u.offen()) await u.offen();
           var wert = K.werteAbruf(e.eingaben);
@@ -3442,7 +3716,10 @@ var TESTSATZ = 'kognition';
     return erg;
   }
 
-  function start(buehne, fertig, lauf) {
+  // r: Ergebnisobjekt des Rahmens; mit Zwischenstand (Pause) geht es in der freien Eingabe mit den schon eingetragenen
+  // Wörtern weiter (schritt 'frei') oder bei der Erklärung der Wiedererkennung (schritt 'erkennung').
+  function start(buehne, fertig, lauf, r) {
+    var zs = r && r.zwischenstand ? r.zwischenstand : null;
     (async function () {
       var w = K.wurzel(buehne);
       var l = letztesLernen(lauf);
@@ -3453,31 +3730,47 @@ var TESTSATZ = 'kognition';
         durchgang1: lk.durchgang1, durchgang2: lk.durchgang2,
         treffer1: (vs[0] && vs[0].treffer) || [], treffer2: (vs[1] && vs[1].treffer) || []
       } : null;
-      var unterbrochen = [];
+      var unterbrochen = zs ? (zs.unterbrochen || []).slice() : [];
+      var abrufBeginn, versuche;
 
-      await K.textSeite(w, [
-        'Vorhin haben Sie sich eine Liste mit Wörtern gemerkt.',
-        'Schreiben Sie bitte alle Wörter aus dieser Liste auf, an die Sie sich jetzt noch erinnern.'
-      ], null, 'Start');
-      var abrufBeginn = new Date().toISOString();
-      var u = K.unterbrechung(w, unterbrochen, function () { u.angehalten('frei'); });
-      u.an();
-      var e;
-      try {
-        e = await K.freieWiedergabe(w, 'Welche Wörter aus der Liste wissen Sie noch?',
-          'Ein Wort nach dem anderen, in beliebiger Reihenfolge. Die Rechtschreibung ist nicht wichtig.', u);
-        if (u.offen()) await u.offen();
-      } finally {
-        u.ab();
+      if (zs && zs.schritt === 'erkennung') {
+        abrufBeginn = zs.abrufBeginn;
+        versuche = (zs.versuche || []).slice();
+      } else {
+        if (!(zs && zs.schritt === 'frei')) {
+          await K.textSeite(w, [
+            'Vorhin haben Sie sich eine Liste mit Wörtern gemerkt.',
+            'Schreiben Sie bitte alle Wörter aus dieser Liste auf, an die Sie sich jetzt noch erinnern.'
+          ], null, 'Start');
+        }
+        abrufBeginn = zs ? zs.abrufBeginn : new Date().toISOString();
+        var u = K.unterbrechung(w, unterbrochen, function () { u.angehalten('frei'); });
+        u.an();
+        var e;
+        try {
+          e = await K.freieWiedergabe(w, 'Welche Wörter aus der Liste wissen Sie noch?',
+            'Ein Wort nach dem anderen, in beliebiger Reihenfolge. Die Rechtschreibung ist nicht wichtig.', u, {
+              vorher: zs ? { eingaben: zs.eingaben || [], dauerMs: zs.dauerMs || 0 } : null,
+              sichern: function (stand) {
+                u.ab();
+                return { schritt: 'frei', abrufBeginn: abrufBeginn, eingaben: stand.eingaben, dauerMs: stand.dauerMs, unterbrochen: unterbrochen.slice() };
+              }
+            });
+          if (u.offen()) await u.offen();
+        } finally {
+          u.ab();
+        }
+        var wert = K.werteAbruf(e.eingaben);
+        versuche = [{ art: 'frei', eingaben: e.eingaben, dauerMs: e.dauerMs, richtig: wert.richtig, treffer: wert.treffer,
+          intrusionen: wert.intrusionen, fremd: wert.fremd, doppelt: wert.doppelt, wertung: wert.wertung }];
       }
-      var wert = K.werteAbruf(e.eingaben);
-      var versuche = [{ art: 'frei', eingaben: e.eingaben, dauerMs: e.dauerMs, richtig: wert.richtig, treffer: wert.treffer,
-        intrusionen: wert.intrusionen, fremd: wert.fremd, doppelt: wert.doppelt, wertung: wert.wertung }];
 
       await K.textSeite(w, [
         'Jetzt sehen Sie nacheinander einzelne Wörter.',
         'Tippen Sie jeweils an, ob das Wort in der Liste war, die Sie sich gemerkt haben.'
-      ], null, 'Start');
+      ], null, 'Start', {
+        sichern: function () { return { schritt: 'erkennung', abrufBeginn: abrufBeginn, versuche: versuche, unterbrochen: unterbrochen.slice() }; }
+      });
       versuche = versuche.concat(await wiedererkennung(w, erkennungsFolge(STARTWERT), unterbrochen));
 
       buehne.innerHTML = '';
@@ -3834,6 +4127,12 @@ var TESTSATZ = 'kognition';
     if (s) return s;
     s = window.el('section', { class: 'screen', id: 'scr-kfb' },
       window.el('div', { class: 'container' },
+        // „Pause – später weitermachen“ auf jedem Bildschirm; jede Antwort ist schon gespeichert.
+        window.TeilPause ? window.TeilPause.element(true, function () {
+          if (!z || window.jetzt() - z.gezeigtUm < SPERRE_NACH_ANZEIGE_MS) return;
+          z = null;
+          window.TeilPause.pausiere();
+        }) : null,
         window.el('div', { class: 'progress-container', id: 'kfb-fortschritt' },
           window.el('div', { class: 'progress-bar-bg' }, window.el('div', { class: 'progress-bar', id: 'kfb-balken', style: { width: '0%' } })),
           window.el('div', { class: 'progress-text', id: 'kfb-zaehler' })),
@@ -3847,6 +4146,8 @@ var TESTSATZ = 'kognition';
                 var v = vorige(z.pos);
                 if (v) zeige(v);
               } })))));
+    var pause = s.querySelector('[data-rolle=pause]');
+    if (pause) pause.id = 'kfb-pause';
     var meldung = document.getElementById('meldung');
     document.body.insertBefore(s, meldung || null);
     return s;
@@ -4062,6 +4363,11 @@ var TESTSATZ = 'kognition';
     registriereTest({
       id: 'k_frageboegen', titel: 'Fragebögen', dauerMin: 12, fortsetzbar: true,
       start: start, bericht: bericht, vergleich: vergleich,
+      // Stand für die Übersicht („begonnen – 4 von 34“)
+      fortschritt: function (erg) {
+        var a = (erg && erg.antworten) || {};
+        return { beantwortet: FRAGEN.filter(function (f) { return punkteVon(a, f.schluessel) !== null; }).length, gesamt: FRAGEN.length };
+      },
       hinweisFern: function (lauf) { return dringend(lauf) ? 'Bitte senden Sie die Ergebnisse bald an die Praxis.' : null; }
     });
   }
@@ -4590,25 +4896,53 @@ var TESTSATZ = 'kognition';
             importMeldung('Die Datei konnte nicht gelesen werden: kein gültiges JSON.', true);
             return;
         }
+        importiereObjekt(obj, 'Datei');
+    }
+
+    // Gemeinsamer Weg für Datei und eingefügte Nachricht: gleiche Prüfung (auch Testsatz), Zusammenführung, Meldung.
+    // quelle: 'Datei' | 'Nachricht' (für die Fehlermeldung der Prüfung). Liefert true, wenn übernommen.
+    function importiereObjekt(obj, quelle) {
         var fehler = window.LaufDaten.pruefeImport(obj, SATZ);
-        if (fehler) { importMeldung(fehler, true); return; }
+        if (fehler) {
+            importMeldung(quelle === 'Nachricht' ? fehler.replace(/^Die Datei/, 'Die Nachricht') : fehler, true);
+            return false;
+        }
         var jetzt = new Date().toISOString();
         var vorhanden = window.Speicher.lade(obj.id);
         var meldung;
         if (vorhanden) {
             var r = window.LaufDaten.fuehreZusammen(vorhanden, obj);
             r.lauf.importiert = jetzt;
-            if (!window.Speicher.speichere(r.lauf)) return;
+            if (!window.Speicher.speichere(r.lauf)) return false;
             meldung = 'Lauf ' + r.lauf.kuerzel + ' war schon vorhanden. ' +
                 (r.neu ? (r.neu === 1 ? '1 neues Ergebnis übernommen.' : r.neu + ' neue Ergebnisse übernommen.') : 'Keine neuen Ergebnisse.');
         } else {
             var lauf = window.LaufDaten.ausImport(obj);
             lauf.importiert = jetzt;
-            if (!window.Speicher.speichere(lauf)) return;
+            if (!window.Speicher.speichere(lauf)) return false;
             meldung = 'Lauf ' + lauf.kuerzel + ' geladen.';
         }
         zeigeListe();
         importMeldung(meldung, false);
+        return true;
+    }
+
+    // „Nachricht hier einfügen“ → „Übernehmen“: Code zwischen den Marken lesen (36_ergebnistext.js).
+    var nachrichtLaeuft = false;
+    function nachrichtUebernehmen() {
+        if (nachrichtLaeuft) return;
+        var feld = document.getElementById('arzt-import-text');
+        if (!feld.value.trim()) { importMeldung('Bitte fügen Sie zuerst die Nachricht in das Feld ein.', true); return; }
+        nachrichtLaeuft = true;
+        importMeldung('', false);
+        window.ErgebnisText.ausNachricht(feld.value).then(function (r) {
+            nachrichtLaeuft = false;
+            if (r.fehler) { importMeldung(r.text, true); return; }
+            if (importiereObjekt(r.lauf, 'Nachricht')) feld.value = '';
+        }, function (e) {
+            nachrichtLaeuft = false;
+            importMeldung('Die Nachricht konnte nicht gelesen werden: ' + (e && e.message || e), true);
+        });
     }
 
     function dateiGewaehlt(e) {
@@ -4629,6 +4963,7 @@ var TESTSATZ = 'kognition';
             document.getElementById('arzt-import-datei').click();
         });
         document.getElementById('arzt-import-datei').addEventListener('change', dateiGewaehlt);
+        document.getElementById('arzt-import-uebernehmen').addEventListener('click', nachrichtUebernehmen);
         document.getElementById('arzt-liste-start').addEventListener('click', function () { window.zeigeStart(); });
         document.getElementById('bericht-liste').addEventListener('click', zeigeListe);
         document.getElementById('bericht-drucken').addEventListener('click', function () { window.print(); });
@@ -4664,6 +4999,10 @@ var TESTSATZ = 'kognition';
     var wartenZiel = null;     // { lauf, id, bis } für den Wartebildschirm (gesperrter Teil in der Warteschlange)
     var wartenTakt = null;     // Intervall der Restzeitanzeige
     var uebersichtTimer = null;   // Neuaufbau der Übersicht, wenn eine Sperre abläuft
+    var laufend = null;        // { lauf, id, art: 'fragebogen'|'test', r, wiederholung, fortsetzbar, beende } solange ein Teil läuft
+    var PAUSE_TEXT = 'Pause – später weitermachen';
+    var PAUSE_GESPEICHERT = 'Ihre Antworten sind gespeichert.';
+    var PAUSE_VON_VORN = 'Dieser Test beginnt beim nächsten Mal von vorn.';
 
     function iso() { return new Date().toISOString(); }
 
@@ -4734,9 +5073,10 @@ var TESTSATZ = 'kognition';
             var etwasErledigt = alleTeile().some(function (t) { return status(lauf, t.id).erledigt; });
             if (etwasErledigt) {
                 delete lauf.wiederholungOffen;
-                // Fortsetzbare Teile (Fragebögen) beginnen nach dem Verwerfen von vorn.
+                // Fortsetzbare Teile (Fragebögen) und Zwischenstände beginnen nach dem Verwerfen von vorn.
                 window.TESTS.forEach(function (t) {
-                    if (t.fortsetzbar && lauf.tests[t.id] && lauf.tests[t.id].fertig !== true) delete lauf.tests[t.id];
+                    var r = lauf.tests[t.id];
+                    if (r && r.fertig !== true && (t.fortsetzbar || r.zwischenstand)) delete lauf.tests[t.id];
                 });
             } else lauf.verworfen = iso();
             lauf.fortschritt = { schritt: 'uebersicht', frage: 0 };
@@ -4801,6 +5141,42 @@ var TESTSATZ = 'kognition';
         return t;
     }
 
+    // Stand des ADHS-Fragebogens: beantwortete sichtbare Fragen / alle derzeit sichtbaren Fragen.
+    function fragebogenStand(fb) {
+        var a = (fb && fb.antworten) || {}, n = 0, gesamt = 0;
+        (window.FRAGEBOGEN_KATALOG || []).forEach(function (e) {
+            if (!window.fragebogenSichtbar(e, a)) return;
+            gesamt++;
+            if (Object.prototype.hasOwnProperty.call(a, e.schluessel)) n++;
+        });
+        return { beantwortet: n, gesamt: gesamt };
+    }
+
+    // Zustand eines Teils für die Karte: {art: 'erledigt'|'begonnen'|'abgebrochen'|'offen', text}.
+    // Fragebögen: „begonnen – n von m“, sobald eine Antwort gespeichert ist. Tests: ein angefangenes, nicht
+    // abgeschlossenes Ergebnis heißt „abgebrochen“ (Test beginnt von vorn), außer es trägt einen Zwischenstand
+    // (Worteingabe gespeichert) oder der Teil ist fortsetzbar.
+    function teilZustand(lauf, id) {
+        var st = status(lauf, id);
+        if (st.erledigt) return { art: 'erledigt', text: statusText(st) };
+        var offen = { art: 'offen', text: 'offen' };
+        if (id === 'fragebogen') {
+            var f = fragebogenStand(lauf.fragebogen);
+            return f.beantwortet ? { art: 'begonnen', text: 'begonnen – ' + f.beantwortet + ' von ' + f.gesamt } : offen;
+        }
+        var r = (lauf.tests || {})[id];
+        var test = window.TESTS.find(function (t) { return t.id === id; });
+        if (!r || !test) return offen;
+        if (typeof test.fortschritt === 'function') {
+            var g = null;
+            try { g = test.fortschritt(r); } catch (e) { g = null; }
+            if (g && g.beantwortet) return { art: 'begonnen', text: 'begonnen – ' + g.beantwortet + ' von ' + g.gesamt };
+        }
+        if (test.fortsetzbar) return offen;
+        if (r.zwischenstand) return { art: 'begonnen', text: 'begonnen – Eingabe gespeichert' };
+        return { art: 'abgebrochen', text: 'abgebrochen – bitte neu starten' };
+    }
+
     function zeigeUebersicht(lauf) {
         bindeEinmal();
         aktuell = lauf;
@@ -4815,13 +5191,16 @@ var TESTSATZ = 'kognition';
         ziel.innerHTML = '';
         alleTeile().forEach(function (t) {
             var st = status(lauf, t.id);
+            var zu = teilZustand(lauf, t.id);
             var sp = st.erledigt ? null : sperreVon(lauf, t.id);
             if (sp && sp.bis && (naechsteFreigabe === null || sp.bis < naechsteFreigabe)) naechsteFreigabe = sp.bis;
-            var karte = window.el('button', { class: 'teil-karte' + (st.erledigt ? ' erledigt' : '') + (sp ? ' gesperrt' : ''), type: 'button', 'data-teil': t.id,
-                'data-status': st.erledigt ? 'erledigt' : (sp ? 'gesperrt' : 'offen'), 'aria-disabled': sp ? 'true' : null },
+            var art = sp ? 'gesperrt' : zu.art;
+            var karte = window.el('button', { class: 'teil-karte' + (st.erledigt ? ' erledigt' : '') + (sp ? ' gesperrt' : '') +
+                (art === 'begonnen' || art === 'abgebrochen' ? ' ' + art : ''), type: 'button', 'data-teil': t.id,
+                'data-status': art, 'aria-disabled': sp ? 'true' : null },
                 window.el('span', { class: 'teil-titel', text: t.titel }),
                 window.el('span', { class: 'teil-dauer', text: t.dauerMin ? 'ca. ' + t.dauerMin + ' Min.' : '' }),
-                window.el('span', { class: 'teil-status', text: sp ? sp.text : statusText(st) }));
+                window.el('span', { class: 'teil-status', text: sp ? sp.text : zu.text }));
             karte.addEventListener('click', function () {
                 if (sp) return;                                     // gesperrt: Karte zeigt, ab wann
                 if (st.erledigt) frageWiederholung(lauf, t.id, st, karte);
@@ -4902,7 +5281,9 @@ var TESTSATZ = 'kognition';
         }
         lauf.fortschritt = { schritt: 'fragebogen', frage: fortsetzFrage(ziel || lauf.fragebogen) };
         window.Speicher.speichere(lauf);
+        laufend = { lauf: lauf, id: 'fragebogen', art: 'fragebogen', wiederholung: !!wiederholung };
         window.Fragebogen.starte(lauf, function () {
+            laufend = null;
             if (wiederholung) {
                 var e = lauf.wiederholungOffen.ergebnis;
                 (lauf.wiederholungen.fragebogen = lauf.wiederholungen.fragebogen || []).push(e);
@@ -4917,10 +5298,13 @@ var TESTSATZ = 'kognition';
 
     function starteTest(lauf, id, wiederholung) {
         var test = window.TESTS.find(function (t) { return t.id === id; });
-        // Fortsetzbare Teile (test.fortsetzbar) übernehmen ein angefangenes, nicht abgeschlossenes Ergebnis.
+        // Fortsetzbare Teile (test.fortsetzbar) und Ergebnisse mit Zwischenstand (nach „Pause“ in einer Worteingabe)
+        // übernehmen ein angefangenes, nicht abgeschlossenes Ergebnis; sonst beginnt der Test von vorn.
         var wo = lauf.wiederholungOffen;
         var alt = wiederholung ? (wo && wo.teil === id ? wo.ergebnis : null) : lauf.tests[id];
-        var r = (test.fortsetzbar && alt && alt.fertig !== true) ? alt : { beginn: iso(), fertig: false };
+        var weiter = !!(alt && alt.fertig !== true && (test.fortsetzbar || alt.zwischenstand));
+        var r = weiter ? alt : { beginn: iso(), fertig: false };
+        if (weiter && r.zwischenstand) (r.fortsetzungen = r.fortsetzungen || []).push({ pausiert: r.zwischenstand.am || null, fortgesetzt: iso() });
         if (wiederholung) lauf.wiederholungOffen = { teil: id, ergebnis: r };
         else lauf.tests[id] = r;
         lauf.fortschritt = { schritt: id, frage: 0 };
@@ -4934,10 +5318,14 @@ var TESTSATZ = 'kognition';
         window.wachHalten();
 
         var erledigt = false;
+        laufend = { lauf: lauf, id: id, art: 'test', r: r, wiederholung: !!wiederholung, fortsetzbar: !!test.fortsetzbar,
+            beende: function () { erledigt = true; window.wachFreigeben(); scr.innerHTML = ''; } };
         function fertig(ergebnis) {
             if (erledigt) return;
             erledigt = true;
+            laufend = null;
             Object.assign(r, ergebnis || {});
+            delete r.zwischenstand;
             r.versuche = r.versuche || [];
             r.kennwerte = r.kennwerte || {};
             r.unterbrochen = r.unterbrochen || [];
@@ -4963,6 +5351,7 @@ var TESTSATZ = 'kognition';
             window.Speicher.speichere(lauf);
             window.meldeFehler('Test „' + (test.titel || id) + '“ konnte nicht starten: ' + r.fehler);
             erledigt = true;
+            laufend = null;
             scr.innerHTML = '';
             nachTeil(lauf);
         }
@@ -4971,6 +5360,7 @@ var TESTSATZ = 'kognition';
     // Nach jedem Teil: speichern; dann nächster Teil der Warteschlange (über die Pause), sonst Übersicht
     // oder, wenn nichts mehr offen ist, der Ende-Bildschirm.
     function nachTeil(lauf) {
+        laufend = null;
         lauf.fortschritt = { schritt: 'uebersicht', frage: 0 };
         window.Speicher.speichere(lauf);
         window.Speicher.setzeOffen(null);
@@ -4989,6 +5379,53 @@ var TESTSATZ = 'kognition';
         if (!liste.length) return;
         warteschlange = { lauf: aktuell, liste: liste };
         starteTeil(aktuell, liste[0], false);
+    }
+
+    // ---------- Pause in einem Teil ----------
+    // Zurück zur Übersicht, ohne den Teil abzuschließen. Fragebögen: Antworten sind schon gespeichert, es geht bei der
+    // ersten unbeantworteten Frage weiter. Tests: mit Zwischenstand (Worteingabe) geht es dort weiter; ohne ihn wird das
+    // angefangene Ergebnis entfernt, der Test beginnt beim nächsten Mal von vorn (Karte „offen“).
+    function pausiere(zwischenstand) {
+        var z = laufend;
+        if (!z) return;
+        laufend = null;
+        var lauf = z.lauf;
+        if (z.art === 'test') {
+            z.beende();
+            if (zwischenstand) {
+                zwischenstand.am = iso();
+                z.r.zwischenstand = zwischenstand;
+            } else if (!z.fortsetzbar) {
+                if (z.wiederholung) delete lauf.wiederholungOffen;
+                else if (lauf.tests[z.id] === z.r) delete lauf.tests[z.id];
+            }
+        }
+        warteschlange = null;
+        lauf.fortschritt = { schritt: 'uebersicht', frage: 0 };
+        window.Speicher.speichere(lauf);
+        window.Speicher.setzeOffen(null);
+        zeigeUebersicht(lauf);
+    }
+
+    // Pausenleiste: Knopf „Pause – später weitermachen“ und eine kleine Zeile darunter.
+    function pauseElement(gespeichert, beiTipp) {
+        return window.el('div', { class: 'pause-leiste', 'data-rolle': 'pause-leiste' },
+            window.el('button', { class: 'btn-pause', type: 'button', 'data-rolle': 'pause', text: PAUSE_TEXT, onclick: beiTipp }),
+            window.el('p', { class: 'pause-hinweis', text: gespeichert ? PAUSE_GESPEICHERT : PAUSE_VON_VORN }));
+    }
+
+    // Für Tests: Leiste für Erklärungs-, Übungs- und Zwischenseiten sowie Worteingaben; null, wenn kein Teil läuft.
+    // opt.sichern(): liefert einen Zwischenstand (Test geht dort weiter) oder null (Test beginnt von vorn).
+    function pauseLeiste(opt) {
+        if (!laufend || laufend.art !== 'test') return null;
+        var o = opt || {}, einmal = false;
+        return pauseElement(!!o.sichern || laufend.fortsetzbar, function () {
+            if (einmal) return;
+            einmal = true;
+            var zs = null;
+            if (o.sichern) { try { zs = o.sichern() || null; } catch (e) { zs = null; } }
+            pausiere(zs);
+        });
     }
 
     function zeigePause(lauf, id) {
@@ -5030,6 +5467,34 @@ var TESTSATZ = 'kognition';
     }
 
     // ---------- Senden (nur Fernfassung) ----------
+    // Hauptweg: Ergebnis als Textnachricht (36_ergebnistext.js) über navigator.share({text}); ohne share ein Textfeld
+    // mit „Kopieren“. Daneben „Ergebnis kopieren“ und klein „Als Datei sichern“ (bisherige JSON-Datei).
+    var HINWEIS_SENDEN = 'Tippen Sie auf „Ergebnis senden“ und wählen Sie WhatsApp, Mail oder Nachrichten. ' +
+        'Sie können auch nach jedem Teil einen Zwischenstand senden.';
+    // Vorab erzeugte Nachricht zum aktuellen Stand, damit share() und Kopieren direkt in der Tippgeste laufen
+    // (Safari verlangt das); stimmt der Stand nicht mehr, wird neu erzeugt.
+    var vorbereitet = null;    // { quelle: JSON des Laufs, text }
+
+    function aktuellerStand(lauf) { return window.Speicher.lade(lauf.id) || lauf; }
+
+    function nachrichtVon(stand) {
+        var quelle = JSON.stringify(stand);
+        if (vorbereitet && vorbereitet.quelle === quelle) return Promise.resolve(vorbereitet.text);
+        return window.ErgebnisText.nachricht(stand, SATZ_TITEL, new Date()).then(function (text) {
+            vorbereitet = { quelle: quelle, text: text };
+            return text;
+        });
+    }
+
+    // Ruft mitText(text) auf: sofort, wenn die Nachricht zum Stand schon bereitliegt, sonst nach dem Erzeugen.
+    function mitNachricht(lauf, meldung, mitText) {
+        var stand = aktuellerStand(lauf);
+        if (vorbereitet && vorbereitet.quelle === JSON.stringify(stand)) { mitText(vorbereitet.text); return; }
+        nachrichtVon(stand).then(mitText, function (e) {
+            meldung.textContent = 'Das Ergebnis konnte nicht erstellt werden: ' + (e && e.message || e);
+        });
+    }
+
     function zeigeSenden(ziel, lauf) {
         ziel.innerHTML = '';
         if (!IST_FERN) return;
@@ -5039,12 +5504,69 @@ var TESTSATZ = 'kognition';
             try { text = typeof t.hinweisFern === 'function' ? t.hinweisFern(lauf) : null; } catch (e) { text = null; }
             if (text) ziel.appendChild(window.el('p', { class: 'senden-dringend', 'data-rolle': 'senden-dringend', text: text }));
         });
-        var meldung = window.el('p', { class: 'senden-status', 'data-rolle': 'senden-status' });
+        var meldung = window.el('p', { class: 'senden-status', 'data-rolle': 'senden-status', 'aria-live': 'polite' });
+        var feld = window.el('div', { class: 'senden-feld', 'data-rolle': 'senden-feld', hidden: true });
         ziel.appendChild(window.el('div', { class: 'senden' },
-            window.el('button', { class: 'btn-primary btn-senden', type: 'button', 'data-rolle': 'senden', text: 'Ergebnis an die Praxis senden',
-                onclick: function () { sende(lauf, meldung); } }),
-            window.el('p', { class: 'senden-text', text: 'Bitte schicken Sie die Datei per Mail an die Adresse, von der Sie den Link bekommen haben. Sie können auch nach jedem Termin einen Zwischenstand schicken.' }),
-            meldung));
+            window.el('button', { class: 'btn-primary btn-senden', type: 'button', 'data-rolle': 'senden', text: 'Ergebnis senden',
+                onclick: function () { sende(lauf, meldung, feld); } }),
+            window.el('p', { class: 'senden-text', text: HINWEIS_SENDEN }),
+            window.el('div', { class: 'buttons' },
+                window.el('button', { class: 'btn-secondary', type: 'button', 'data-rolle': 'kopieren', text: 'Ergebnis kopieren',
+                    onclick: function () { meldung.textContent = ''; mitNachricht(lauf, meldung, function (text) { zeigeTextFeld(feld, text, meldung, true); }); } })),
+            meldung,
+            feld,
+            window.el('div', { class: 'fuss-link' },
+                window.el('button', { class: 'link-leise', type: 'button', 'data-rolle': 'datei', text: 'Als Datei sichern',
+                    onclick: function () { sichereDatei(lauf, meldung); } }))));
+        nachrichtVon(aktuellerStand(lauf)).catch(function () { /* beim Tippen neu versucht */ });
+    }
+
+    function sende(lauf, meldung, feld) {
+        meldung.textContent = '';
+        mitNachricht(lauf, meldung, function (text) {
+            if (typeof navigator.share !== 'function') { zeigeTextFeld(feld, text, meldung, false); return; }
+            var p;
+            try { p = navigator.share({ text: text }); } catch (e) { zeigeTextFeld(feld, text, meldung, false); return; }
+            Promise.resolve(p).then(function () {
+                meldung.textContent = 'Die Nachricht wurde zum Senden übergeben.';
+            }, function (err) {
+                if (err && err.name === 'AbortError') { meldung.textContent = 'Senden abgebrochen. Sie können es noch einmal versuchen.'; return; }
+                zeigeTextFeld(feld, text, meldung, false);
+            });
+        });
+    }
+
+    // Textfeld (nur lesen) mit der Nachricht und „Kopieren“; kopieren: gleich kopieren (nach „Ergebnis kopieren“).
+    function zeigeTextFeld(feld, text, meldung, kopieren) {
+        feld.innerHTML = '';
+        var ta = window.el('textarea', { class: 'feld senden-code', readonly: true, rows: '8', spellcheck: 'false',
+            'data-rolle': 'senden-code', 'aria-label': 'Ergebnis als Text' });
+        ta.value = text;
+        feld.appendChild(window.el('p', { class: 'senden-text', text: 'Kopieren Sie diesen Text und fügen Sie ihn in WhatsApp, eine Mail oder eine Nachricht an die Praxis ein.' }));
+        feld.appendChild(ta);
+        feld.appendChild(window.el('div', { class: 'buttons' },
+            window.el('button', { class: 'btn-primary', type: 'button', 'data-rolle': 'kopieren-feld', text: 'Kopieren',
+                onclick: function () { kopiere(ta, meldung); } })));
+        feld.hidden = false;
+        if (kopieren) kopiere(ta, meldung);
+    }
+
+    function kopiere(ta, meldung) {
+        var gut = function () { meldung.textContent = 'Kopiert. Fügen Sie den Text jetzt in WhatsApp, Mail oder Nachrichten ein.'; };
+        var ersatz = function () {
+            var ok = false;
+            try {
+                ta.focus();
+                ta.select();
+                ta.setSelectionRange(0, ta.value.length);
+                ok = document.execCommand('copy');
+            } catch (e) { ok = false; }
+            if (ok) gut();
+            else meldung.textContent = 'Bitte markieren Sie den ganzen Text im Feld und kopieren Sie ihn.';
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(ta.value).then(gut, ersatz);
+        } else ersatz();
     }
 
     function ladeHerunter(text, name) {
@@ -5058,25 +5580,11 @@ var TESTSATZ = 'kognition';
         setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
     }
 
-    function sende(lauf, meldung) {
-        var stand = window.Speicher.lade(lauf.id) || lauf;
+    function sichereDatei(lauf, meldung) {
+        var stand = aktuellerStand(lauf);
         var name = window.LaufDaten.dateiName(stand.kuerzel, new Date(), SATZ);
-        var text = JSON.stringify(stand, null, 2);
-        var gespeichert = function () {
-            ladeHerunter(text, name);
-            meldung.textContent = 'Die Datei „' + name + '“ wurde gespeichert. Bitte hängen Sie sie an eine Mail an.';
-        };
-        var datei = null;
-        try { datei = new File([text], name, { type: 'application/json' }); } catch (e) { datei = null; }
-        var teilbar = false;
-        try { teilbar = !!(datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] })); } catch (e) { teilbar = false; }
-        if (!teilbar) { gespeichert(); return; }
-        navigator.share({ files: [datei], title: SATZ_TITEL + ' ' + stand.kuerzel }).then(function () {
-            meldung.textContent = 'Die Datei wurde zum Senden übergeben.';
-        }).catch(function (err) {
-            if (err && err.name === 'AbortError') { meldung.textContent = 'Senden abgebrochen. Sie können es noch einmal versuchen.'; return; }
-            gespeichert();
-        });
+        ladeHerunter(JSON.stringify(stand, null, 2), name);
+        meldung.textContent = 'Die Datei „' + name + '“ wurde gespeichert.';
     }
 
     // ---------- Bindungen ----------
@@ -5139,6 +5647,7 @@ var TESTSATZ = 'kognition';
         document.getElementById('ende-text').textContent = 'Vielen Dank. Bitte senden Sie das Ergebnis an die Praxis.';
         document.getElementById('ende-zurueck').hidden = false;
         document.getElementById('uebersicht-fern-hinweis').hidden = false;
+        document.getElementById('uebersicht-weitermachen').hidden = false;
         document.documentElement.classList.add('fern');
     }
 
@@ -5162,6 +5671,7 @@ var TESTSATZ = 'kognition';
     }
 
     window.zeigeStart = zeigeStart;
+    window.TeilPause = { leiste: pauseLeiste, element: pauseElement, pausiere: pausiere, TEXT: PAUSE_TEXT };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
 })();
